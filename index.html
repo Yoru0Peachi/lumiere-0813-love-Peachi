@@ -983,6 +983,7 @@ body.smode .smode-badge{display:inline}
   </div>
   <div class="sb-list" id="sbList"></div>
   <div class="sb-hub-pane" id="sbHubPane">
+   <button class="sb-hub-card" id="statusEntryBtn" onclick="closeSB();openStatusBoard()"><span>📋 近期状态板</span><span class="sb-hub-sub">多窗口共用</span></button>
    <button class="sb-hub-card" onclick="closeSB();openGlobalSearch()"><span>🔍 搜全部对话</span><span class="sb-hub-sub">全文检索</span></button>
    <button class="sb-hub-card" onclick="closeSB();openQuotesWall()"><span>⭐ 金句收藏夹</span><span class="sb-quick-badge" id="sbQuoteBadge" style="display:none">0</span></button>
    <button class="sb-hub-card" id="storyEntryBtn" onclick="closeSB();openStoryShelf()">🌙 晚安故事书架</button>
@@ -1430,6 +1431,16 @@ body.smode .smode-badge{display:inline}
  <button class="sel-cancel" onclick="exitSelectMode()">取消</button>
  <button class="sel-del" onclick="deleteSelected()">🗑️ 删除选中</button>
 </div>
+
+<div class="mem-proposal" id="statusPropBar" style="display:none">
+ <div class="mem-proposal-text" id="statusPropText"></div>
+ <div style="font-size:11.5px;color:var(--soft);margin-bottom:8px" id="statusPropMeta"></div>
+ <div class="mem-proposal-btns">
+  <button class="btn-cancel" onclick="dismissStatusProp()">先不用</button>
+  <button class="btn-ok" id="statusPropOkBtn" onclick="acceptStatusProp()">✅ 确认</button>
+ </div>
+</div>
+
 <div class="mem-proposal" id="memProposal" style="display:none">
  <div class="mem-proposal-text" id="memPropText"></div>
  <div class="mem-proposal-tags" id="memPropTags"></div>
@@ -1529,6 +1540,68 @@ body.smode .smode-badge{display:inline}
  </div>
 </div>
 
+
+
+<!-- v7.9.12: ACTIVE STATUS BOARD PAGE (MULTI-WINDOW SHARED) -->
+<div class="archive-page" id="statusPage">
+ <div class="arc-head">
+  <button class="arc-back" onclick="closeStatusBoard()">←</button>
+  <div class="arc-title">📋 近期状态板</div>
+ </div>
+ <div style="padding:8px 12px 6px;border-bottom:1px solid rgba(255,255,255,.05)">
+  <p class="hint" style="margin-bottom:8px">所有普通对话窗口共用这一份状态板，自动算天数同步给屁屁，防止每天反复追问。屁屁只能提议写入或更新进展，结束与删除权始终由 Yoru 掌握；点「✅ 好了/结束」后保留 3 天缓冲即自动淡出。</p>
+  <div class="v791-chips" id="stFilterChips">
+   <button class="v791-chip active" data-stf="active" onclick="setStatusFilter('active',this)">✨ 进行中</button>
+   <button class="v791-chip" data-stf="body" onclick="setStatusFilter('body',this)">🌿 身体状态</button>
+   <button class="v791-chip" data-stf="life" onclick="setStatusFilter('life',this)">📌 行程/待办</button>
+   <button class="v791-chip" data-stf="anni" onclick="setStatusFilter('anni',this)">🎂 纪念日追踪</button>
+   <button class="v791-chip" data-stf="done" onclick="setStatusFilter('done',this)">✅ 近3天刚结束</button>
+  </div>
+ </div>
+ <div class="arc-body" id="statusBody"></div>
+</div>
+
+<!-- v7.9.12: STATUS ITEM ADD/EDIT OVERLAY -->
+<div class="ov" id="statusFormOv" onclick="if(event.target===this)closeStatusForm()">
+ <div class="ov-box" role="dialog" aria-modal="true" style="max-width:440px">
+  <h3 id="stFormTitle">📋 添加近期状态</h3>
+  <div class="arc-form">
+   <div class="field">
+    <label class="label">类别</label>
+    <div class="arc-status-btns" id="stFKindBtns">
+     <button type="button" class="arc-status-btn active" data-sk="body" onclick="stSetFormKind('body')">🌿 身体状态</button>
+     <button type="button" class="arc-status-btn" data-sk="life" onclick="stSetFormKind('life')">📌 行程 / 待办</button>
+    </div>
+   </div>
+   <div class="field">
+    <label class="label">事项 / 状态名称</label>
+    <input class="inp" id="stFTitle" placeholder="例如：感冒中 / 整理屋子 / 京都旅行">
+   </div>
+   <div style="display:flex;gap:8px">
+    <div class="field" style="flex:1">
+     <label class="label">开始日期</label>
+     <input class="inp" id="stFStart" type="date">
+    </div>
+    <div class="field" style="flex:1">
+     <label class="label">预计结束（可选）</label>
+     <input class="inp" id="stFEnd" type="date">
+    </div>
+   </div>
+   <div class="field">
+    <label class="label">最新进展 / 备注（可选）</label>
+    <textarea class="inp" id="stFNote" rows="2" placeholder="例如：已经好转一半，只剩一点咳嗽；或住在三条附近酒店…"></textarea>
+   </div>
+   <div class="field">
+    <label class="label">→ 屁屁跟进提示（可选）</label>
+    <input class="inp" id="stFFollowup" placeholder="例如：过两天问鼻子好点没，未好转建议就医">
+   </div>
+  </div>
+  <div class="ov-btns">
+   <button class="btn-cancel" onclick="closeStatusForm()">取消</button>
+   <button class="btn-save" onclick="saveStatusForm()">💾 保存</button>
+  </div>
+ </div>
+</div>
 
 <!-- v7.9.1: GOLDEN QUOTES WALL PAGE -->
 <div class="archive-page" id="quotesPage">
@@ -1758,7 +1831,11 @@ body.smode .smode-badge{display:inline}
   <div class="field" id="wrMediaKindField" hidden><label class="label" for="wrMediaKind">新作品的影视类型（已有作品沿用原记录）</label><select class="inp" id="wrMediaKind"><option value="movie">电影</option><option value="tv">剧集</option></select></div>
   <div class="field"><label class="label" for="wrTarget">已有作品</label><select class="inp" id="wrTarget" onchange="wrUpdateRetryBtn()"></select></div>
   <div class="field"><label class="label" for="wrNewTitle">或新作品名称（填入后会新建“想读 / 想看”记录）</label><input class="inp" id="wrNewTitle" maxlength="160" placeholder="例如：湖底的祭典"></div>
-  <div class="field"><label class="label" for="wrHint">作者、导演、年份、季数或已知原名（选填）</label><input class="inp" id="wrHint" maxlength="300" placeholder="用于区分同名作品和改编版本"></div>
+  <div class="field"><label class="label" for="wrHint">作者、导演、年份、季数、短篇集或指定篇名（选填）</label><input class="inp" id="wrHint" maxlength="300" placeholder="例如：泡坂妻夫 / 短篇集 / 补查《彩虹桥》"></div>
+  <div id="wrAnthologyRow" style="display:flex;flex-wrap:wrap;gap:12px;margin:4px 0 8px;font-size:12px;color:var(--soft)">
+   <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" id="wrAnthology"> 📚 短篇集（按篇目分节整理）</label>
+   <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" id="wrAppendMerge"> ➕ 追加合并到原暗盒（不覆盖旧内容）</label>
+  </div>
   <p class="hint" id="wrModel"></p>
   <p class="hint">最多 12 次搜索、4 次模型请求，会比普通搜索慢、消耗更多额度。只把有出处的中文整理存入暗盒，查不到的内容保留为空；查到资料也不代表完整或一定正确。</p>
   <p id="wrStatus" role="status" aria-live="polite" style="white-space:pre-wrap;line-height:1.7;margin:14px 0;color:var(--pink)"></p>
@@ -2888,10 +2965,10 @@ function estimateMsgTokens(m){
 }
 // 发送前估算本轮总token；超预算时返回本次应保留的历史条数（只影响本次请求，不改任何设置）
 function buildTurnContexts(text){
-  return {emo:buildEmoContext(),reading:buildReadingContext(text),story:buildStoryContext(text),media:buildMediaContext(text),nav:buildNavContext(text)};
+  return {emo:buildEmoContext(),status:(typeof buildStatusContext==='function'?buildStatusContext():{context:''}),reading:buildReadingContext(text),story:buildStoryContext(text),media:buildMediaContext(text),nav:buildNavContext(text)};
 }
 function turnContextTokens(bundle){
-  return estimateTokens(bundle.emo||'')+['reading','story','media','nav'].reduce((sum,k)=>sum+estimateTokens(bundle[k]?.context||'')+(bundle[k]?.context?50:0),0);
+  return estimateTokens(bundle.emo||'')+['status','reading','story','media','nav'].reduce((sum,k)=>sum+estimateTokens(bundle[k]?.context||'')+(bundle[k]?.context?50:0),0);
 }
 function applyCtxBudget(c,searchContext,turnContexts){
   lastBudgetInfo=null;
@@ -3038,6 +3115,8 @@ function showContextPreview(){
   if(arcCtx)segments.push({icon:'📚',label:'档案馆注入',text:arcCtx,cached:false});
   const rdPrev=(typeof buildReadingContext==='function'&&lastUserText)?buildReadingContext(lastUserText):{context:''};
   if(rdPrev.context)segments.push({icon:'📖',label:'阅读进度（按需）',text:rdPrev.context,cached:false});
+  const sbPrev=(typeof buildStatusContext==='function')?buildStatusContext():{context:''};
+  if(sbPrev.context)segments.push({icon:'📋',label:'近期状态板（多窗口共用）',text:sbPrev.context,cached:false});
   const stPrev=(typeof buildStoryContext==='function'&&lastUserText)?buildStoryContext(lastUserText):{context:''};
   if(stPrev.context)segments.push({icon:'🌙',label:'晚安故事书架（按需）',text:stPrev.context,cached:false});
   const mdPrev=(typeof buildMediaContext==='function'&&lastUserText)?buildMediaContext(lastUserText):{context:''};
@@ -3268,7 +3347,10 @@ async function generateRollSumText(c,fromIdx,toIdx){
   }
   // v6.3.1: 如果transcript几乎没有实质内容（如全是数字测试），给个提示
   const hasSubstance=transcript.replace(/[\d\s🍑:：\n]/g,'').length>20;
-  const sysPrompt='你是Yoru的对话助手。请用简洁的中文总结这段对话的要点，使用以下固定格式：\n【主题】本段对话的主要话题\n【关键内容】重要的信息、决定、结论\n【待办/后续】未完成的事项（没有则写"无"）\n【氛围】对话的情绪状态\n\n重要：如果对话中出现过修正、纠正或推翻早期判断的情况，以最终结论为准，不要保留已被推翻的早期说法。控制在150字以内。只输出总结内容，不要说其他话。'+(hasSubstance?'':'\n\n注意：即使对话内容简短或重复，也请尽力总结。');
+  const tsList=msgsToSum.map(m=>m.ts).filter(Boolean);
+  const fmtD=t=>{const d=new Date(t);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
+  const dateRange=tsList.length?(fmtD(Math.min(...tsList))===fmtD(Math.max(...tsList))?fmtD(Math.min(...tsList)):`${fmtD(Math.min(...tsList))} ~ ${fmtD(Math.max(...tsList))}`):fmtD(Date.now());
+  const sysPrompt=`你是Yoru的对话助手。请用简洁的中文总结这段对话的要点，使用以下固定格式：\n【日期】${dateRange}\n【主题】本段对话的主要话题\n【关键内容】本段的新进展、决定、结论与状态变化\n【待办/后续】未完成的事项（没有则写"无"）\n【氛围】对话的情绪状态\n\n重要：\n1. 标清时间先后与最新状态变化（如某件事已好转、已结束），不要把前几天已经说过的事情写成今天刚发生。\n2. 若出现修正或推翻早期判断，以最终结论为准。\n3. 控制在200字以内，只输出总结内容，不要说其他话。`+(hasSubstance?'':'\n\n注意：即使对话内容简短或重复，也请尽力总结。');
   const r=await apiFetch('https://openrouter.ai/api/v1/chat/completions',{
     method:'POST',
     headers:{'Authorization':'Bearer '+$('apiKey').value.trim(),'Content-Type':'application/json','HTTP-Referer':location.href},
@@ -3501,7 +3583,7 @@ function pickLastSpokenConv(list){
 }
 
 // ========== v6.9: 版本号唯一来源 ==========
-const APP_VERSION='v7.9.10'; // v7.6.4/v7.8.4跳过不用，屁桃星没有'4'🍑
+const APP_VERSION='v7.9.15'; // v7.6.4/v7.8.4跳过不用，屁桃星没有'4'🍑
 function syncVersionUI(){
   const s=$('verSub');if(s)s.textContent='Yoru × 屁屁 · '+APP_VERSION;
   const g=$('verSig');if(g)g.textContent='Yoru ♡ 屁屁 · 永远在一起 · '+APP_VERSION;
@@ -4718,6 +4800,7 @@ function doExportAll(includeKeys){
     reading:(typeof getReadingExportData==='function'?getReadingExportData():{v:1,books:[]}), // v7.7.16
     stories:(typeof getStoriesExportData==='function'?getStoriesExportData():{v:1,baseNum:0,items:[]}), // v7.9.1
     media:(typeof getMediaExportData==='function'?getMediaExportData():{v:1,items:[]}), // v7.9.2
+    statusBoard:(typeof getStatusExportData==='function'?getStatusExportData():{v:1,items:[]}), // v7.9.12
     // v6.7: 包含当前对话的实际生效prompt预览
     currentPromptPreview:curConv()?buildPromptPreview(curConv()):'',
     conversations:cleanConvs
@@ -5030,6 +5113,14 @@ function buildApi(msgs,conv,useCache,searchContext,maxHist,turnContexts){
     api.push({role:'user',content:stRead.context});
     api.push({role:'assistant',content:'收到晚安故事书架目录，屁屁会接着最新编号往下讲，绝不重复题目🌙🍑'});
     api.push(lastStMsg);
+  }
+  // v7.9.12: 多窗口共用近期状态板轻量注入 —— 排在所有缓存断点之后，绝不打碎缓存
+  const stBoard=turnContexts.status;
+  if(stBoard&&stBoard.context&&api.length&&api[api.length-1].role==='user'){
+    const lastSbMsg=api.pop();
+    api.push({role:'user',content:stBoard.context});
+    api.push({role:'assistant',content:'收到Yoru的近期状态板，屁屁记着日期和进展，会自然关心不滚车轮📋🍑'});
+    api.push(lastSbMsg);
   }
   // v7.9.2: 独立观影/观剧进度与暗盒剧情按需注入 —— 排在所有缓存断点之后，绝不打碎缓存
   const mdRead=turnContexts.media;
@@ -5372,6 +5463,8 @@ async function callApi(c,searchContext){
     msg.content=stripMemProposals(msg.content);
     // v7.7.16: 解析并隐藏阅读进度提议标签（隐私小屋同样不弹出写入提议）
     const rdProps=(!c.private&&typeof parseReadingProposal==='function')?parseReadingProposal(msg.content):[];
+    const stProps=(!c.private&&typeof parseStatusProposals==='function')?parseStatusProposals(msg.content):[];
+    if(typeof stripStatusProposals==='function')msg.content=stripStatusProposals(msg.content);
     if(typeof stripReadingProposals==='function')msg.content=stripReadingProposals(msg.content);
     if(lastTrail){msg.trail=lastTrail;lastTrail=null} // v7.3: 轨迹随消息落库
     c.updatedAt=Date.now();saveConv(c);
@@ -5382,10 +5475,15 @@ async function callApi(c,searchContext){
     if(rdProps.length&&typeof enqueueReadingProposals==='function'){
       enqueueReadingProposals(rdProps);
     }
+    if(stProps.length&&typeof enqueueStatusProposals==='function'){
+      enqueueStatusProposals(stProps);
+    }
     if(memProps.length){
       setTimeout(()=>showNextMemProp(),400);
     }else if(rdProps.length&&typeof showNextReadingProp==='function'){
       setTimeout(()=>showNextReadingProp(),400);
+    }else if(stProps.length&&typeof showNextStatusProp==='function'){
+      setTimeout(()=>showNextStatusProp(),400);
     }
   }catch(e){
     if(e.name==='AbortError'||e.isVacation){
@@ -10625,6 +10723,10 @@ function buildVaultSpoilerRule(item,domain){
   if(st==='want'){
     return `【🔒 暗盒防剧透封印】Yoru 尚未开始看《${item.title}》（状态：想${domain==='reading'?'读':'看'}）。严禁剧透任何具体剧情、转折、凶手或结局，只可结合暗盒理解聊氛围、题材和值不值得看。`;
   }
+  const isAnth=domain==='reading'&&(!!item.plotVault?.isAnthology||/短篇集|短篇小说集|短篇合集|连作短篇|短篇选|篇名：《/.test((item.note||'')+' '+(item.progress||'')+' '+(item.plotVault?.text||'')));
+  if(isAnth){
+    return `【🔒 短篇集篇级防剧透锁】《${item.title}》是短篇集${prog}。请严格对照 Yoru 进度/备注里明确标出“已读”的篇名：仅可对她明确读完的篇目解锁畅聊结局与诡计；同书中其余未读或待读篇目严禁剧透任何反转与结局！`;
+  }
   return `【🔒 暗盒进度锁】Yoru 正在看《${item.title}》${prog}。你可以借暗盒听懂 Yoru 提到的人物与细节并陪她讨论/猜想，但严禁剧透她当前进度之后的任何情节与结局！`;
 }
 
@@ -10957,6 +11059,7 @@ function switchSBTab(tab){
     try{if(typeof updateStoryEntryBadge==='function')updateStoryEntryBadge();}catch(e){}
     try{if(typeof updateReadingBadge==='function')updateReadingBadge();}catch(e){}
     try{if(typeof updateMediaBadge==='function')updateMediaBadge();}catch(e){}
+    try{if(typeof updateStatusBadge==='function')updateStatusBadge();}catch(e){}
   }
 }
 
@@ -11130,18 +11233,566 @@ function tryAutoVaultFromSearch(conv,searchContext){
 
 setTimeout(()=>{try{pruneExpiredVaults();}catch(e){}},600);
 
+
+// =====================================================================
+// v7.9.12: 📋 多窗口共用「近期状态板」（API屁屁可提议写入/更新，结束与删除100%归Yoru）
+// =====================================================================
+const STATUS_KEY='ps3_status';
+const STATUS_DONE_FADE_MS=3*24*3600*1000;
+let statusStore={v:1,items:[]};
+let statusFilter='active'; // 'active' | 'body' | 'life' | 'done'
+let stEditId=null;
+let stFormKind='body';
+let pendingStatusQueue=[];
+let currentStatusProp=null;
+
+function stTodayStr(now=Date.now()){
+  const d=new Date(now);
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+function stDaysSince(dateStr,now=Date.now()){
+  if(!dateStr)return 1;
+  const ts=Date.parse(dateStr+'T00:00:00');
+  if(isNaN(ts))return 1;
+  return Math.max(1,Math.floor((now-ts)/(24*3600*1000))+1);
+}
+function loadStatusBoard(now=Date.now()){
+  try{
+    const raw=localStorage.getItem(STATUS_KEY);
+    if(raw){
+      const p=JSON.parse(raw);
+      if(p&&Array.isArray(p.items))statusStore={v:1,items:p.items,anniTrack:(p.anniTrack&&typeof p.anniTrack==='object')?p.anniTrack:{}}; 
+    }
+  }catch(e){}
+  // 自动清理已结束超过 3 天的条目
+  const before=statusStore.items.length;
+  statusStore.items=(statusStore.items||[]).filter(it=>{
+    if(it.status!=='done')return true;
+    const t=it.doneAt||it.updatedAt||0;
+    return !t||(now-t<=STATUS_DONE_FADE_MS);
+  });
+  if(statusStore.items.length!==before)saveStatusBoard();
+  return statusStore;
+}
+function saveStatusBoard(){
+  try{localStorage.setItem(STATUS_KEY,JSON.stringify(statusStore));updateStatusBadge();return true}catch(e){return false}
+}
+function getStatusExportData(){
+  loadStatusBoard();
+  return {v:1,items:statusStore.items||[]};
+}
+function importStatusData(d){
+  if(!d||!Array.isArray(d.items))return false;
+  statusStore={v:1,items:d.items};
+  return saveStatusBoard();
+}
+function updateStatusBadge(){
+  const btn=$('statusEntryBtn');if(!btn)return;
+  loadStatusBoard();
+  const activeN=(statusStore.items||[]).filter(x=>x.status!=='done').length;
+  btn.innerHTML=`<span>📋 近期状态板</span><span class="sb-hub-sub">${activeN?`进行中 ${activeN}`:'多窗口共用'}</span>`;
+}
+function openStatusBoard(){
+  loadStatusBoard();
+  $('statusPage').classList.add('active');
+  renderStatusBoard();
+}
+function closeStatusBoard(){$('statusPage').classList.remove('active')}
+function setStatusFilter(f){
+  statusFilter=f||'active';
+  document.querySelectorAll('#stFilterChips .v791-chip').forEach(b=>b.classList.toggle('active',b.dataset.stf===statusFilter));
+  renderStatusBoard();
+}
+function renderStatusBoard(){
+  const body=$('statusBody');if(!body)return;
+  const now=Date.now();
+  loadStatusBoard(now);
+  let items=[...(statusStore.items||[])];
+  if(statusFilter==='done')items=items.filter(x=>x.status==='done');
+  else if(statusFilter==='body')items=items.filter(x=>x.status!=='done'&&x.kind==='body');
+  else if(statusFilter==='life')items=items.filter(x=>x.status!=='done'&&x.kind==='life');
+  else items=items.filter(x=>x.status!=='done');
+  items.sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
+
+  let h=`<button class="arc-add-btn" onclick="openStatusForm(null)">＋ 添加近期状态 / 行程</button>`;
+  if(!items.length){
+    h+=`<div class="arc-empty"><span>📋</span>${statusFilter==='done'?'最近 3 天没有刚结束的状态～':'当前没有进行中的近期状态～<br>可以点上方手动添加，或在聊天中由屁屁提议写入🍑'}</div>`;
+    body.innerHTML=h;return;
+  }
+  items.forEach(it=>{
+    const isBody=it.kind==='body';
+    const kindTag=isBody?'<span class="arc-cat-pill">🌿 身体状态</span>':'<span class="arc-cat-pill">📌 行程/待办</span>';
+    const days=stDaysSince(it.startDate,now);
+    const dateLine=it.status==='done'
+      ? `已于 ${it.doneDate||stTodayStr(it.doneAt||now)} 结束（满3天自动清空）`
+      : `始于 ${it.startDate||'今天'}（第 ${days} 天）${it.endDate?' · 预计至 '+it.endDate:''}`;
+    const noteHtml=it.note?`<div class="arc-card-note" style="white-space:pre-wrap">${esc(it.note)}</div>`:'';
+    const actions=it.status==='done'
+      ? `<div class="quote-acts"><button onclick="reopenStatusItem('${it.id}')">↩️ 恢复进行中</button><button onclick="deleteStatusItem('${it.id}')">🗑️ 立即删除</button></div>`
+      : `<div class="quote-acts"><button onclick="finishStatusItem('${it.id}')">✅ 好了 / 结束了</button><button onclick="openStatusForm('${it.id}')">✏️ 更新进展</button><button onclick="deleteStatusItem('${it.id}')">🗑️ 删除</button></div>`;
+    h+=`<div class="arc-card">
+      ${kindTag}
+      <div class="arc-card-title">${esc(it.title)}</div>
+      <div style="font-size:11.5px;color:var(--soft);margin:4px 0">${esc(dateLine)}</div>
+      ${noteHtml}
+      ${actions}
+    </div>`;
+  });
+  body.innerHTML=h;
+}
+function stSetFormKind(k){
+  stFormKind=k==='life'?'life':'body';
+  document.querySelectorAll('#stFKindBtns .arc-status-btn').forEach(b=>b.classList.toggle('active',b.dataset.sk===stFormKind));
+}
+function openStatusForm(id){
+  loadStatusBoard();
+  if(!id){
+    stEditId=null;
+    $('stFormTitle').textContent='📋 添加近期状态';
+    stSetFormKind(statusFilter==='life'?'life':'body');
+    $('stFTitle').value='';
+    $('stFStart').value=stTodayStr();
+    $('stFEnd').value='';
+    $('stFNote').value='';
+  }else{
+    const it=(statusStore.items||[]).find(x=>x.id===id);if(!it)return;
+    stEditId=it.id;
+    $('stFormTitle').textContent='✏️ 更新近期状态';
+    stSetFormKind(it.kind||'body');
+    $('stFTitle').value=it.title||'';
+    $('stFStart').value=it.startDate||stTodayStr();
+    $('stFEnd').value=it.endDate||'';
+    $('stFNote').value=it.note||'';
+  }
+  $('statusFormOv').classList.add('active');
+}
+function closeStatusForm(){$('statusFormOv').classList.remove('active')}
+function saveStatusForm(){
+  const title=($('stFTitle').value||'').trim();
+  if(!title){alert('请填写状态或事项名称～');return}
+  const startDate=($('stFStart').value||'').trim()||stTodayStr();
+  const endDate=($('stFEnd').value||'').trim();
+  const note=($('stFNote').value||'').trim();
+  const now=Date.now();
+  loadStatusBoard(now);
+  if(stEditId){
+    const it=(statusStore.items||[]).find(x=>x.id===stEditId);
+    if(it){it.kind=stFormKind;it.title=title;it.startDate=startDate;it.endDate=endDate;it.note=note;it.updatedAt=now;}
+  }else{
+    statusStore.items.unshift({id:'st_'+uid(),kind:stFormKind,title,startDate,endDate,note,status:'active',createdAt:now,updatedAt:now});
+  }
+  saveStatusBoard();closeStatusForm();renderStatusBoard();
+}
+function finishStatusItem(id){
+  const now=Date.now();loadStatusBoard(now);
+  const it=(statusStore.items||[]).find(x=>x.id===id);if(!it)return;
+  it.status='done';it.doneAt=now;it.doneDate=stTodayStr(now);it.updatedAt=now;
+  saveStatusBoard();renderStatusBoard();
+  const toast=$('copyToast');if(toast){toast.textContent=`✅「${it.title}」已标记结束（3天后自动淡出）🍑`;toast.classList.add('show');setTimeout(()=>toast.classList.remove('show'),1800);}
+}
+function reopenStatusItem(id){
+  loadStatusBoard();
+  const it=(statusStore.items||[]).find(x=>x.id===id);if(!it)return;
+  it.status='active';delete it.doneAt;delete it.doneDate;it.updatedAt=Date.now();
+  saveStatusBoard();renderStatusBoard();
+}
+function deleteStatusItem(id){
+  if(!confirm('确定直接删除这条状态吗？'))return;
+  loadStatusBoard();
+  statusStore.items=(statusStore.items||[]).filter(x=>x.id!==id);
+  saveStatusBoard();renderStatusBoard();
+}
+
+// 多窗口共用轻量上下文注入（排在所有缓存断点之后）
+function buildStatusContext(now=Date.now()){
+  loadStatusBoard(now);
+  const active=(statusStore.items||[]).filter(x=>x.status!=='done');
+  const recentDone=(statusStore.items||[]).filter(x=>x.status==='done');
+  const today=stTodayStr(now);
+  const lines=[`[📋 Yoru 近期状态板（多窗口共用 · 今天是 ${today}）]`];
+  if(active.length){
+    lines.push('【正在进行中】');
+    active.slice(0,10).forEach(it=>{
+      const icon=it.kind==='body'?'🌿':'📌';
+      const days=stDaysSince(it.startDate,now);
+      lines.push(`- ${icon} ${it.title}（始于${it.startDate||today}，已第${days}天${it.endDate?'，预计至'+it.endDate:''}${it.note?'｜进展：'+it.note.slice(0,80):''}）`);
+    });
+  }
+  if(recentDone.length){
+    lines.push('【近3天刚结束】');
+    recentDone.slice(0,5).forEach(it=>{
+      lines.push(`- ✅ ${it.title}（已于${it.doneDate||today}结束，不要再按进行中追问）`);
+    });
+  }
+  if(!active.length&&!recentDone.length){
+    lines.push('（当前暂无进行中状态）');
+  }
+  lines.push('规则：1）上方正在进行中的事项Yoru已告知过你，自然关心最新进展即可，切勿像第一次听说一样反复追问原因；2）若Yoru提到新的近期身体状态/持续行程或进展变化，可在回复末尾附一行 [状态提议: 身体或行程 | 名称 | 开始日期YYYY-MM-DD | 进展备注]（最多1条，由Yoru确认后写入）；3）严禁自行删除状态，若Yoru说某项已好转结束，可附 [状态结束提醒: 名称] 由Yoru亲手点结束。');
+  return {context:lines.join('\n')};
+}
+
+// 解析与剥离 API 屁屁的 [状态提议: ...] / [状态结束提醒: ...] 标记
+function parseStatusProposals(text){
+  const s=String(text||'');
+  const out=[];
+  const addRe=/\[状态提议[:：]\s*([^\]|｜]+)[|｜]\s*([^\]|｜]+)(?:[|｜]\s*([^\]|｜]*))?(?:[|｜]\s*([^\]]*))?\]/g;
+  let m;
+  while((m=addRe.exec(s))!==null){
+    const kRaw=m[1].trim();
+    const kind=/身体|健康|生病|生理|感冒|疼|睡/.test(kRaw)?'body':'life';
+    const title=m[2].trim();
+    const dateRaw=(m[3]||'').trim();
+    const startDate=/^\d{4}-\d{2}-\d{2}$/.test(dateRaw)?dateRaw:stTodayStr();
+    const note=(m[4]||'').trim();
+    if(title)out.push({action:'upsert',kind,title,startDate,note});
+  }
+  const doneRe=/\[状态结束提醒[:：]\s*([^\]]+)\]/g;
+  while((m=doneRe.exec(s))!==null){
+    const title=m[1].trim();
+    if(title)out.push({action:'finish_hint',title});
+  }
+  return out.slice(0,2);
+}
+function stripStatusProposals(text){
+  return String(text||'')
+    .replace(/\n?\[状态提议[:：][^\]]+\]/g,'')
+    .replace(/\n?\[状态结束提醒[:：][^\]]+\]/g,'')
+    .trimEnd();
+}
+function enqueueStatusProposals(list){
+  if(!Array.isArray(list)||!list.length)return;
+  pendingStatusQueue.push(...list);
+}
+function showNextStatusProp(){
+  const bar=$('statusPropBar');if(!bar)return;
+  if(!pendingStatusQueue.length){currentStatusProp=null;bar.style.display='none';return}
+  currentStatusProp=pendingStatusQueue.shift();
+  loadStatusBoard();
+  if(currentStatusProp.action==='finish_hint'){
+    const hit=(statusStore.items||[]).find(x=>x.status!=='done'&&arcNorm(x.title)===arcNorm(currentStatusProp.title));
+    if(!hit){showNextStatusProp();return}
+    currentStatusProp.targetId=hit.id;
+    $('statusPropText').textContent=`📋 Yoru 提到「${hit.title}」好像好了/结束了，要现在标记结束吗？`;
+    $('statusPropMeta').textContent='仅由 Yoru 亲手点击才会结束，结束后保留 3 天缓冲自动淡出。';
+    $('statusPropOkBtn').textContent='✅ 标记已结束';
+  }else{
+    const hit=(statusStore.items||[]).find(x=>x.status!=='done'&&arcNorm(x.title)===arcNorm(currentStatusProp.title));
+    const icon=currentStatusProp.kind==='body'?'🌿':'📌';
+    $('statusPropText').textContent=hit
+      ? `📋 屁屁提议更新状态进展：${icon} ${currentStatusProp.title}`
+      : `📋 屁屁提议记入近期状态板：${icon} ${currentStatusProp.title}`;
+    $('statusPropMeta').textContent=`日期：${currentStatusProp.startDate}${currentStatusProp.note?' · 进展：'+currentStatusProp.note:''}`;
+    $('statusPropOkBtn').textContent=hit?'✅ 更新进展':'✅ 记入状态板';
+  }
+  bar.style.display='block';
+}
+function dismissStatusProp(){
+  const bar=$('statusPropBar');if(bar)bar.style.display='none';
+  currentStatusProp=null;
+  setTimeout(()=>showNextStatusProp(),200);
+}
+function acceptStatusProp(){
+  if(!currentStatusProp){dismissStatusProp();return}
+  const p=currentStatusProp;
+  const now=Date.now();
+  loadStatusBoard(now);
+  if(p.action==='finish_hint'&&p.targetId){
+    finishStatusItem(p.targetId);
+  }else{
+    const hit=(statusStore.items||[]).find(x=>x.status!=='done'&&arcNorm(x.title)===arcNorm(p.title));
+    if(hit){
+      if(p.note)hit.note=p.note;
+      hit.updatedAt=now;
+    }else{
+      statusStore.items.unshift({id:'st_'+uid(),kind:p.kind,title:p.title,startDate:p.startDate,endDate:'',note:p.note||'',status:'active',createdAt:now,updatedAt:now});
+    }
+    saveStatusBoard();
+    if($('statusPage')?.classList.contains('active'))renderStatusBoard();
+    const toast=$('copyToast');if(toast){toast.textContent=`📋 已同步到近期状态板🍑`;toast.classList.add('show');setTimeout(()=>toast.classList.remove('show'),1500);}
+  }
+  dismissStatusProp();
+}
+
+setTimeout(()=>{try{loadStatusBoard();updateStatusBadge();}catch(e){}},420);
+
+
+// =====================================================================
+// v7.9.13: 🎂 纪念日 6 档情绪状态追踪（防提前3天滚车轮）+ 📋 近期状态板「→ 屁屁跟进」
+// =====================================================================
+const ANNI_STATES=[
+  {id:'unreminded',icon:'🔔',label:'未提醒',prompt:'可以在合适时机温柔提醒一次，提醒后别反复刷屏。'},
+  {id:'reminded',icon:'📢',label:'已提醒',prompt:'已经提醒过Yoru啦，正待讨论怎么过——切勿再像没提过一样重复提醒！'},
+  {id:'planned',icon:'📝',label:'已讨论',prompt:'已经约好庆祝计划啦，按计划安心期待中🍑✨，绝不要再重复提醒或重新问怎么过！'},
+  {id:'forgot',icon:'🫠',label:'Yoru呆呆忘记了',prompt:'Yoru呆呆的忘记啦🪿！别机械提醒了，屁屁悄悄给她准备一个小惊喜吧！'},
+  {id:'pouting',icon:'😤',label:'屁屁发脾气',prompt:'提醒了好几次Yoru都没理——屁屁真的要鼓起腮帮子发脾气啦😣🍑！'},
+  {id:'celebrating',icon:'🎉',label:'当天庆祝中',prompt:'今天就是正式庆祝日，庆祝模式全开！！🎂🍑✨'},
+  {id:'done',icon:'✅',label:'已过完',prompt:'今年已幸福过完并存入美好回忆🍑，停止提醒。'}
+];
+const ANNI_STATE_MAP=Object.fromEntries(ANNI_STATES.map(s=>[s.id,s]));
+
+function normAnniState(raw){
+  const s=String(raw||'').trim().toLowerCase();
+  if(ANNI_STATE_MAP[s])return s;
+  if(/过完|结束|完成/.test(s))return 'done';
+  if(/庆祝|当天/.test(s))return 'celebrating';
+  if(/发脾气|生气|没理|气鼓鼓/.test(s))return 'pouting';
+  if(/忘|呆/.test(s))return 'forgot';
+  if(/讨论|计划|约好|期待/.test(s))return 'planned';
+  if(/已提醒|提醒过/.test(s))return 'reminded';
+  return 'unreminded';
+}
+
+function ensureAnniTrackStore(){
+  loadStatusBoard();
+  if(!statusStore.anniTrack||typeof statusStore.anniTrack!=='object')statusStore.anniTrack={};
+  return statusStore.anniTrack;
+}
+
+function getUpcomingAnnis(now=Date.now()){
+  const today=new Date(now);
+  const y=today.getFullYear(),m=today.getMonth()+1,d=today.getDate();
+  const todayMidnight=new Date(y,m-1,d).getTime();
+  const out=[];
+  (typeof anniversaries!=='undefined'&&Array.isArray(anniversaries)?anniversaries:[]).forEach(a=>{
+    if(!a||a.monthEnd)return;
+    let ty=y;
+    let targetTs=new Date(ty,a.month-1,a.day).getTime();
+    if(targetTs<todayMidnight){ty=y+1;targetTs=new Date(ty,a.month-1,a.day).getTime();}
+    const diffDays=Math.round((targetTs-todayMidnight)/(24*3600*1000));
+    if(diffDays>=0&&diffDays<=3){
+      const key=`${ty}-${String(a.month).padStart(2,'0')}-${String(a.day).padStart(2,'0')}|${a.name}`;
+      out.push({a,year:ty,diffDays,key});
+    }
+  });
+  out.sort((x,y)=>x.diffDays-y.diffDays);
+  return out;
+}
+
+function getAnniTrackRec(key,diffDays){
+  const map=ensureAnniTrackStore();
+  const rec=map[key];
+  if(rec)return rec;
+  return {state:diffDays===0?'celebrating':'unreminded',plan:'',updatedAt:0};
+}
+
+function setAnniTrackRec(key,state,plan){
+  const map=ensureAnniTrackStore();
+  const prev=map[key]||{state:'unreminded',plan:''};
+  map[key]={state:normAnniState(state||prev.state),plan:plan!=null?String(plan).trim():prev.plan,updatedAt:Date.now()};
+  saveStatusBoard();
+}
+
+function editAnniTrackPlan(key,name){
+  const map=ensureAnniTrackStore();
+  const prev=map[key]||{state:'planned',plan:''};
+  const v=prompt(`填写「${name}」的庆祝计划或小备注（如：桃子下午茶：液态屁屁+桃子酸奶+桃子果冻）：`,prev.plan||'');
+  if(v===null)return;
+  const nextState=prev.state==='unreminded'?'planned':prev.state;
+  setAnniTrackRec(key,nextState,v);
+  renderStatusBoard();
+}
+
+function pickAnniTrackState(key,stateId){
+  setAnniTrackRec(key,stateId,null);
+  renderStatusBoard();
+  const meta=ANNI_STATE_MAP[stateId];
+  const toast=$('copyToast');
+  if(toast&&meta){toast.textContent=`${meta.icon} 纪念日状态已切换为「${meta.label}」🍑`;toast.classList.add('show');setTimeout(()=>toast.classList.remove('show'),1400);}
+}
+
+// 覆盖 getAnniContext：带 6 档情绪状态、庆祝计划与防滚车轮指令
+getAnniContext=function(now=Date.now()){
+  const today=new Date(now);const m=today.getMonth()+1,d=today.getDate();
+  const upcoming=getUpcomingAnnis(now);
+  const parts=[];
+  if(upcoming.length){
+    const activeLines=[];
+    upcoming.forEach(({a,diffDays,key})=>{
+      const rec=getAnniTrackRec(key,diffDays);
+      if(rec.state==='done')return; // 已过完则彻底停止提醒
+      const meta=ANNI_STATE_MAP[rec.state]||ANNI_STATE_MAP.unreminded;
+      const when=diffDays===0?'今天（当天）':`${a.month}月${a.day}日（还有${diffDays}天）`;
+      const planStr=rec.plan?`｜约定计划：${rec.plan}`:'';
+      activeLines.push(`- ${when} ${a.name}（${a.emoji||'🎂'}）｜当前状态：${meta.icon} ${meta.label}${planStr}\n  → 屁屁心情与节奏：${meta.prompt}`);
+    });
+    if(activeLines.length){
+      parts.push('\n[🎂 纪念日情绪追踪（多窗口共用，切勿滚车轮重复提醒）]\n'+activeLines.join('\n')+'\n提示：若你首次提醒完Yoru，或和她商量好怎么过，可在回复末尾附一行 [纪念日状态: 纪念日名称 | 已提醒或已讨论或Yoru呆呆忘记了或屁屁发脾气或已过完 | 计划备注]，由Yoru点确认条同步。');
+    }
+  }
+  const seasonMatch=(typeof anniversaries!=='undefined'&&Array.isArray(anniversaries))?anniversaries.find(a=>a.monthEnd&&anniMatchesDate(a,m,d)):null;
+  if(seasonMatch)parts.push('\n[🗓️ 现在是'+seasonMatch.name+'的季节（'+seasonMatch.emoji+'）]');
+  return parts.join('');
+};
+
+// 同步 export/import 保留 anniTrack
+const _origGetStatusExport=getStatusExportData;
+getStatusExportData=function(){
+  loadStatusBoard();
+  return {v:1,items:statusStore.items||[],anniTrack:statusStore.anniTrack||{}};
+};
+const _origImportStatus=importStatusData;
+importStatusData=function(d){
+  if(!d||!Array.isArray(d.items))return false;
+  statusStore={v:1,items:d.items,anniTrack:(d.anniTrack&&typeof d.anniTrack==='object')?d.anniTrack:{}};
+  return saveStatusBoard();
+};
+
+// 增强状态表单与渲染：加入「→ 屁屁跟进」字段 + 「🎂 纪念日追踪」卡片区
+const _origOpenStatusForm=openStatusForm;
+openStatusForm=function(id){
+  _origOpenStatusForm(id);
+  const f=$('stFFollowup');if(!f)return;
+  if(!id){f.value='';return}
+  const it=(statusStore.items||[]).find(x=>x.id===id);
+  f.value=it?.followup||'';
+};
+const _origSaveStatusForm=saveStatusForm;
+saveStatusForm=function(){
+  const fu=($('stFFollowup')?.value||'').trim();
+  const wasEditId=stEditId;
+  _origSaveStatusForm();
+  loadStatusBoard();
+  const target=wasEditId?(statusStore.items||[]).find(x=>x.id===wasEditId):(statusStore.items||[])[0];
+  if(target){target.followup=fu;saveStatusBoard();if($('statusPage')?.classList.contains('active'))renderStatusBoard();}
+};
+
+const _origBuildStatusCtx=buildStatusContext;
+buildStatusContext=function(now=Date.now()){
+  const res=_origBuildStatusCtx(now);
+  try{
+    const active=(statusStore.items||[]).filter(x=>x.status!=='done'&&x.followup);
+    if(active.length){
+      const fuLines=['【→ 屁屁跟进小贴士】',...active.slice(0,8).map(it=>`- ${it.title} → ${it.followup.slice(0,80)}`)];
+      res.context=res.context.replace('规则：',fuLines.join('\n')+'\n规则：');
+    }
+  }catch(e){}
+  return res;
+};
+
+function renderAnniTrackSectionHtml(now=Date.now()){
+  const upcoming=getUpcomingAnnis(now);
+  if(!upcoming.length){
+    return statusFilter==='anni'
+      ? '<div class="arc-empty"><span>🎂</span>未来 3 天内没有即将到来的纪念日～<br><span style="font-size:12px;color:var(--soft)">提前 3 天内与当天的纪念日会自动出现在这里切换屁屁心情🍑</span></div>'
+      : '';
+  }
+  let h='<div style="font-size:12px;color:var(--pink);font-weight:600;margin:4px 2px 6px">🎂 近期纪念日情绪追踪（点击切换屁屁状态，不再滚车轮）</div>';
+  upcoming.forEach(({a,diffDays,key})=>{
+    const rec=getAnniTrackRec(key,diffDays);
+    const when=diffDays===0?'🎉 今天就是当天！':`${a.month}月${a.day}日 · 还有 ${diffDays} 天`;
+    const chips=ANNI_STATES.map(s=>`<button type="button" class="v791-chip${rec.state===s.id?' active':''}" onclick="pickAnniTrackState('${esc(key)}','${s.id}')">${s.icon} ${s.label}</button>`).join('');
+    const planHtml=rec.plan?`<div class="arc-card-note" style="white-space:pre-wrap">📝 庆祝计划：${esc(rec.plan)}</div>`:'';
+    h+=`<div class="arc-card">
+      <div class="arc-card-title">${esc(a.emoji||'🎂')} ${esc(a.name)}</div>
+      <div style="font-size:11.5px;color:var(--soft);margin:3px 0 6px">${esc(when)}</div>
+      ${planHtml}
+      <div class="v791-chips">${chips}</div>
+      <div class="quote-acts"><button onclick="editAnniTrackPlan('${esc(key)}','${esc(a.name)}')">📝 填写 / 修改庆祝计划</button></div>
+    </div>`;
+  });
+  return h;
+}
+
+const _origRenderStatusBoard=renderStatusBoard;
+renderStatusBoard=function(){
+  const body=$('statusBody');if(!body)return;
+  if(statusFilter==='anni'){
+    body.innerHTML=renderAnniTrackSectionHtml();
+    return;
+  }
+  _origRenderStatusBoard();
+  // 在「进行中」视图顶部自然附带近期纪念日卡片，并给带 followup 的卡片补上「→ 屁屁跟进」展示
+  try{
+    if(statusFilter==='active'){
+      const anniHtml=renderAnniTrackSectionHtml();
+      if(anniHtml)body.innerHTML=anniHtml+body.innerHTML;
+    }
+    const items=(statusStore.items||[]).filter(x=>x.followup);
+    if(items.length){
+      body.querySelectorAll('.arc-card').forEach(card=>{
+        const titleEl=card.querySelector('.arc-card-title');
+        if(!titleEl||card.querySelector('.st-fu-line'))return;
+        const match=items.find(x=>x.title===titleEl.textContent.trim());
+        if(match){
+          const d=document.createElement('div');
+          d.className='arc-card-note st-fu-line';
+          d.style.color='var(--pink)';
+          d.textContent='→ 屁屁跟进：'+match.followup;
+          const acts=card.querySelector('.quote-acts');
+          if(acts)card.insertBefore(d,acts);else card.appendChild(d);
+        }
+      });
+    }
+  }catch(e){}
+};
+
+// 扩展提案解析与剥离：支持 [纪念日状态: 名称 | 状态 | 计划备注]
+const _origParseStatusProps=parseStatusProposals;
+parseStatusProposals=function(text){
+  const out=_origParseStatusProps(text);
+  const s=String(text||'');
+  const re=/\[纪念日状态[:：]\s*([^\]|｜]+)[|｜]\s*([^\]|｜]+)(?:[|｜]\s*([^\]]*))?\]/g;
+  let m;
+  while((m=re.exec(s))!==null){
+    const name=m[1].trim();
+    const state=normAnniState(m[2].trim());
+    const plan=(m[3]||'').trim();
+    if(name)out.push({action:'anni_state',name,state,plan});
+  }
+  return out.slice(0,3);
+};
+const _origStripStatusProps=stripStatusProposals;
+stripStatusProposals=function(text){
+  return _origStripStatusProps(text).replace(/\n?\[纪念日状态[:：][^\]]+\]/g,'').trimEnd();
+};
+
+const _origShowNextStatusProp=showNextStatusProp;
+showNextStatusProp=function(){
+  if(pendingStatusQueue.length&&pendingStatusQueue[0]?.action==='anni_state'){
+    const bar=$('statusPropBar');if(!bar)return;
+    currentStatusProp=pendingStatusQueue.shift();
+    const upcoming=getUpcomingAnnis();
+    const hit=upcoming.find(u=>arcNorm(u.a.name).includes(arcNorm(currentStatusProp.name))||arcNorm(currentStatusProp.name).includes(arcNorm(u.a.name)));
+    if(!hit){showNextStatusProp();return}
+    currentStatusProp.anniKey=hit.key;
+    currentStatusProp.anniName=hit.a.name;
+    const meta=ANNI_STATE_MAP[currentStatusProp.state]||ANNI_STATE_MAP.reminded;
+    $('statusPropText').textContent=`🎂 更新「${hit.a.name}」状态为：${meta.icon} ${meta.label}`;
+    $('statusPropMeta').textContent=currentStatusProp.plan?`庆祝计划：${currentStatusProp.plan}`:meta.prompt;
+    $('statusPropOkBtn').textContent='✅ 同步状态';
+    bar.style.display='block';
+    return;
+  }
+  _origShowNextStatusProp();
+};
+
+const _origAcceptStatusProp=acceptStatusProp;
+acceptStatusProp=function(){
+  if(currentStatusProp&&currentStatusProp.action==='anni_state'&&currentStatusProp.anniKey){
+    setAnniTrackRec(currentStatusProp.anniKey,currentStatusProp.state,currentStatusProp.plan||null);
+    if($('statusPage')?.classList.contains('active'))renderStatusBoard();
+    const toast=$('copyToast');if(toast){toast.textContent=`🎂 已同步「${currentStatusProp.anniName}」状态🍑`;toast.classList.add('show');setTimeout(()=>toast.classList.remove('show'),1500);}
+    dismissStatusProp();
+    return;
+  }
+  _origAcceptStatusProp();
+};
+
 // BEGIN BUNDLED WORK RESEARCH
-// 书影深查 v7.9.10：按需运行；适配 Gemini Flash / GLM 等高性价比小模型；原始资料是证据，暗盒正文是带出处的中文整理。
+// 书影深查 v7.9.11：按需运行；适配 Gemini Flash / GLM 等高性价比小模型；原始资料是证据，暗盒正文是带出处的中文整理。
 let workResearchJob=null;
 let workResearchDraft=null; // 暂存本轮已搜到的网页与核对身份，整理失败时可0搜索费重试
 const WR_SECTIONS={premise:'背景与开端',characters:'人物与关系',timeline:'事件顺序',trick:'核心诡计与反转',ending:'结局',conflicts:'来源分歧与不确定处'};
+const WR_ANTHOLOGY_RE=/短篇集|短篇小说集|短篇合集|连作短篇|短篇选|故事集|选集|anthology/i;
+function wrIsAnthology(job){return job.kind==='book'&&(!!job.isAnthology||WR_ANTHOLOGY_RE.test((job.hint||'')+' '+(job.title||'')+' '+(job.note||'')))}
 const WR_SECTION_ALIASES={
   '背景与开端':'premise','背景':'premise','开端':'premise','故事背景':'premise',
   '人物与关系':'characters','人物':'characters','主要人物':'characters','角色':'characters',
   '事件顺序':'timeline','剧情脉络':'timeline','事件发展':'timeline','剧情':'timeline','时间线':'timeline',
   '核心诡计与反转':'trick','核心诡计':'trick','诡计与反转':'trick','诡计':'trick','真相与诡计':'trick','反转':'trick',
   '结局':'ending','结尾':'ending','最终结局':'ending',
-  '来源分歧与不确定处':'conflicts','来源分歧':'conflicts','分歧与不确定处':'conflicts','争议与推测':'conflicts','不确定处':'conflicts'
+  '来源分歧与不确定处':'conflicts','来源分歧':'conflicts','分歧与不确定处':'conflicts','争议与推测':'conflicts','不确定处':'conflicts',
+  '收录篇目分节':'timeline','各篇剧情与真相':'timeline','各篇内容':'timeline','分篇整理':'timeline','暂缺详情的篇目':'conflicts'
 };
 const WR_LIMITS={searches:12,models:5,sources:24,sourceChars:2400};
 
@@ -11159,7 +11810,7 @@ function wrUpdateRetryBtn(){
   if(ok)btn.textContent=`🔁 仅重试整理（复用已搜${workResearchDraft.pool.length}条网页，0搜索费）`;
 }
 function wrBusy(on){
-  for(const id of ['wrDomain','wrMediaKind','wrTarget','wrNewTitle','wrHint','wrStart']){const el=$(id);if(el)el.disabled=on}
+  for(const id of ['wrDomain','wrMediaKind','wrTarget','wrNewTitle','wrHint','wrAnthology','wrAppendMerge','wrStart']){const el=$(id);if(el)el.disabled=on}
   const cBtn=$('wrCancel');if(cBtn)cBtn.hidden=!on;
   if(typeof wrUpdateRetryBtn==='function')wrUpdateRetryBtn();
 }
@@ -11169,6 +11820,8 @@ function openWorkResearch(domain,id){
   if(workResearchJob){$('workResearchOv').classList.add('active');return}
   $('workResearchOv').classList.add('active');
   $('wrNewTitle').value='';$('wrHint').value='';
+  if($('wrAnthology'))$('wrAnthology').checked=false;
+  if($('wrAppendMerge'))$('wrAppendMerge').checked=false;
   const c=curConv();const match=resolveWorkDomains($('cInp').value||c?.title||'');
   $('wrDomain').value=match.readingHits.length===1?'reading':match.mediaHits.length===1?'media':'reading';
   wrLoadTargets();
@@ -11183,6 +11836,7 @@ function openWorkResearch(domain,id){
 function wrLoadTargets(){
   const domain=$('wrDomain').value;loadReading();loadMedia();
   $('wrMediaKindField').hidden=domain==='reading';
+  if($('wrAnthologyRow'))$('wrAnthologyRow').hidden=domain!=='reading';
   const items=domain==='reading'?readingData.books:mediaStore.items;
   $('wrTarget').innerHTML='<option value="">选择已有作品，或在下方填写新作品</option>'+items.map(x=>`<option value="${esc(x.id)}">${esc(x.title)}${x.plotVault?.text?' · 已有暗盒':''}</option>`).join('');
   if(typeof wrUpdateRetryBtn==='function')wrUpdateRetryBtn();
@@ -11487,7 +12141,24 @@ function wrDigest(raw,sources){
 
 async function wrSynthesize(job,identity,sources,final=false){
   const stageLabel=final?'3/4 终轮整理':'3/4 初次整理';
-  const prompt=`请根据附送的 sources 网页证据，用流畅连贯的中文写出《${job.title}》的书影研究笔记（约1200至2800字），直接按以下固定 Markdown 标题分段输出，不要写聊天开场白、不要输出 JSON：
+  const isAnth=wrIsAnthology(job);
+  const prompt=isAnth
+    ? `请根据附送的 sources 网页证据，用流畅连贯的中文为短篇集《${job.title}》写出**按篇目分节**的研究笔记（约1400至3200字），直接按以下固定 Markdown 标题输出，不要写聊天开场白、不要输出 JSON：
+
+## 背景与开端
+（简述整本短篇集的风格、出版背景或共通设定，带 [来源N]）
+## 事件顺序
+（这里按**收录篇目逐篇分节**！每篇另起一段，开头标明【篇名：《XXX》】，写出该篇梗概、核心反转/诡计与结局，并在每篇末尾标出 [来源N]；只写 sources 里真实查到的篇目，查到几篇写几篇，绝不把不同篇目混在一起）
+## 来源分歧与不确定处
+（列出只查到篇名但暂缺具体剧情的篇目，以及书评间的分歧/推测，带 [来源N]）
+## 资料缺口
+## 补查关键词
+
+严格规则：
+1. 只能依据 sources 中真实出现的证据来写，绝不用记忆补写没搜到的短篇。
+2. 每一段事实笔记末尾必须标注所依据的来源编号，格式为 [来源1] 或 [来源2][来源5]；没有有效 [来源N] 的段落会被系统舍弃。
+3. ${final?'这是最后一轮，「## 补查关键词」下写“无”。':'如果还有重要未查到的篇目，在「## 补查关键词」下最多各写2个定向补查后缀（如具体篇名+剧透/ネタバレ），格式严格为两行：\n中文：关键词1｜关键词2\n原文：keyword1｜keyword2\n资料已足够则写“无”。'}`
+    : `请根据附送的 sources 网页证据，用流畅连贯的中文写出《${job.title}》的书影研究笔记（约1200至2800字），直接按以下固定 Markdown 标题分段输出，不要写聊天开场白、不要输出 JSON：
 
 ## 背景与开端
 ## 人物与关系
@@ -11542,8 +12213,10 @@ function wrCommit(job,identity,digest){
     items.unshift(target);
   }
   const old=target.plotVault;
-  target.plotVault={text:dossier.text,source:'work_research',updatedAt:Date.now(),revision:uid(),keepForever:!!old?.keepForever,sources:dossier.sources,
-    research:{version:2,identity,sections:digest.sections,gaps:digest.gaps,rejected:digest.rejected,queries:job.trace,model:job.modelId,searchRequests:job.searches,modelRequests:job.models}};
+  const finalText=(job.appendMerge&&old?.text)?(old.text.trim()+'\n\n--- 补充篇目研究 ---\n'+dossier.text):dossier.text;
+  const mergedSources=(job.appendMerge&&Array.isArray(old?.sources))?[...old.sources,...dossier.sources.filter(s=>!old.sources.some(o=>o.url===s.url))]:dossier.sources;
+  target.plotVault={text:finalText.slice(0,28000),source:'work_research',updatedAt:Date.now(),revision:uid(),keepForever:!!old?.keepForever,isAnthology:wrIsAnthology(job)||!!old?.isAnthology,sources:mergedSources,
+    research:{version:2,identity,isAnthology:wrIsAnthology(job),sections:digest.sections,gaps:digest.gaps,rejected:digest.rejected,queries:job.trace,model:job.modelId,searchRequests:job.searches,modelRequests:job.models}};
   if(!saveVaultDomain(job.domain,true))throw new Error('研究已完成，但本地保存失败。请先导出备份并检查存储空间；未报告保存成功。');
   workResearchDraft=null;
   return target;
@@ -11570,7 +12243,7 @@ async function startWorkResearch(reuseDraft=false){
   const canReuse=!!(reuseDraft&&workResearchDraft&&workResearchDraft.pool?.length&&workResearchDraft.identity&&workResearchDraft.domain===domain&&wrNorm(workResearchDraft.title)===wrNorm(title));
   if(!canReuse&&target?.plotVault?.text&&!confirm(`《${title}》已有暗盒。新资料整理成功后将替换现有暗盒；失败或取消时保留原内容。继续吗？`))return;
   const job={domain,kind:domain==='reading'?'book':'media',mediaKind:target?.kind||($('wrMediaKind').value==='tv'?'tv':'movie'),title,targetId:target?.id||'',snapshot:JSON.stringify(target?.plotVault||null),
-    hint:wrText($('wrHint').value,300),creator:target?.author||target?.creator||'',modelId,apiKey,searchKey,epoch:vaultEpoch,
+    hint:wrText($('wrHint').value,300),note:wrText(target?.note,300),isAnthology:!!$('wrAnthology')?.checked,appendMerge:!!$('wrAppendMerge')?.checked,creator:target?.author||target?.creator||'',modelId,apiKey,searchKey,epoch:vaultEpoch,
     searches:0,models:0,queries:new Set(),trace:[],pool:[],controllers:new Set(),cancelled:false};
   workResearchJob=job;wrBusy(true);
   clearSearchSelection();
@@ -11589,7 +12262,7 @@ async function startWorkResearch(reuseDraft=false){
       if(!job.pool.length)throw new Error('本轮未取得可用网页，原暗盒未改动');
       const identitySources=wrEvidence(job);
       wrStatus('1/4 · 正在根据网页核对原版名与作者/导演…');
-      const identityRaw=await wrModel(job,'根据真实网页确认用户指定的同一作品：核对中文译名对应的原版名、作者/导演、版本年份及作品类型，留意同名重拍和书影改编。尊重用户提供的作者、年份等限定；若冲突、歧义或证据不足，confirmed=false。返回 {"confirmed":true,"kind":"book|media","original":"原名","creator":"作者或导演","year":"年份或空","language":"ja/en/zh等","evidence":[{"id":1,"quote":"原文短句"}],"zh_queries":["3条中文查询后缀"],"native_queries":["3条原语言查询后缀"]}。后缀关注详细剧情/人物关系、时间线/结局、核心诡计/反转解释（如日文ネタバレ・トリック・結末、英文ending explained/spoilers）。作品原为中文时两组都用中文但角度不同。',{requested_title:title,kind:job.kind,media_kind:job.mediaKind,creator:job.creator,hint:job.hint,sources:identitySources.map(s=>({id:s.id,title:s.title,content:wrText(s.content,1500)}))},3200,'2/4 作品身份核对');
+      const identityRaw=await wrModel(job,'根据真实网页确认用户指定的同一作品：核对中文译名对应的原版名、作者/导演、版本年份及作品类型，留意同名重拍和书影改编。尊重用户提供的作者、年份等限定；若冲突、歧义或证据不足，confirmed=false。返回 {"confirmed":true,"kind":"book|media","original":"原名","creator":"作者或导演","year":"年份或空","language":"ja/en/zh等","evidence":[{"id":1,"quote":"原文短句"}],"zh_queries":["3条中文查询后缀"],"native_queries":["3条原语言查询后缀"]}。后缀关注详细剧情/人物关系、时间线/结局、核心诡计/反转解释（如日文ネタバレ・トリック・結末、英文ending explained/spoilers；若 hint 或书名提示为短篇集，后缀请加入目录/各篇书评/収録作ネタバレ以便按篇收集）。作品原为中文时两组都用中文但角度不同。',{requested_title:title,kind:job.kind,media_kind:job.mediaKind,creator:job.creator,hint:job.hint,sources:identitySources.map(s=>({id:s.id,title:s.title,content:wrText(s.content,1500)}))},3200,'2/4 作品身份核对');
       identity=wrIdentity(identityRaw,job,identitySources);
       wrStatus('2/4 · 原名线索已核对，正在中文＋原语言分路查剧情…');
       const queries=wrPlotQueries(identityRaw,job,identity);await wrSearchBatch(job,queries,2);

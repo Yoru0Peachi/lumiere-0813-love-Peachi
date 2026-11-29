@@ -362,6 +362,11 @@ body{font-family:'Noto Serif SC',-apple-system,sans-serif;background:var(--bg);c
 
 
 
+
+/* v7.9.17: 修复 iOS Safari input[type=date] 右侧超出弹窗边界问题 */
+input[type="date"].inp{-webkit-appearance:none;appearance:none;display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box;min-height:42px;text-align:left}
+#statusFormOv .field{min-width:0;max-width:100%;overflow:hidden}
+
 /* v7.9.3: 侧边栏顶部双Tab（💬对话 / ✨小屋），大按钮防误触 + 对话列表超大视野 */
 .sb-tabs{display:flex;gap:6px;padding:8px 12px 6px}
 .sb-tab-btn{flex:1;min-height:40px;border-radius:11px;border:1px solid var(--border);background:rgba(255,255,255,.03);color:var(--soft);font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;display:flex;align-items:center;justify-content:center;gap:5px;transition:all .15s}
@@ -3581,7 +3586,7 @@ function pickLastSpokenConv(list){
 }
 
 // ========== v6.9: 版本号唯一来源 ==========
-const APP_VERSION='v7.9.16'; // v7.6.4/v7.8.4跳过不用，屁桃星没有'4'🍑
+const APP_VERSION='v7.9.17'; // v7.6.4/v7.8.4跳过不用，屁桃星没有'4'🍑
 function syncVersionUI(){
   const s=$('verSub');if(s)s.textContent='Yoru × 屁屁 · '+APP_VERSION;
   const g=$('verSig');if(g)g.textContent='Yoru ♡ 屁屁 · 永远在一起 · '+APP_VERSION;

@@ -1833,14 +1833,14 @@ body.smode .smode-badge{display:inline}
   <div class="field"><label class="label" for="wrDomain">作品类型</label><select class="inp" id="wrDomain" onchange="wrLoadTargets()"><option value="reading">📖 小说 / 书籍</option><option value="media">🎬 电影 / 剧集</option></select></div>
   <div class="field" id="wrMediaKindField" hidden><label class="label" for="wrMediaKind">新作品的影视类型（已有作品沿用原记录）</label><select class="inp" id="wrMediaKind"><option value="movie">电影</option><option value="tv">剧集</option></select></div>
   <div class="field"><label class="label" for="wrTarget">已有作品</label><select class="inp" id="wrTarget" onchange="wrUpdateRetryBtn()"></select></div>
-  <div class="field"><label class="label" for="wrNewTitle">或新作品名称（填入后会新建“想读 / 想看”记录）</label><input class="inp" id="wrNewTitle" maxlength="160" placeholder="例如：湖底的祭典"></div>
+  <div class="field"><label class="label" for="wrNewTitle">或新作品名称（填入后会新建“想读 / 想看”记录）</label><input class="inp" id="wrNewTitle" maxlength="160" placeholder="例如：湖底的祭典" oninput="wrUpdateRetryBtn()"></div>
   <div class="field"><label class="label" for="wrHint">作者、导演、年份、季数、短篇集或指定篇名（选填）</label><input class="inp" id="wrHint" maxlength="300" placeholder="例如：泡坂妻夫 / 短篇集 / 补查《彩虹桥》"></div>
   <div id="wrAnthologyRow" style="display:flex;flex-wrap:wrap;gap:12px;margin:4px 0 8px;font-size:12px;color:var(--soft)">
    <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" id="wrAnthology"> 📚 短篇集（按篇目分节整理）</label>
    <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" id="wrAppendMerge"> ➕ 追加合并到原暗盒（不覆盖旧内容）</label>
   </div>
   <p class="hint" id="wrModel"></p>
-  <p class="hint">最多 12 次搜索、4 次模型请求，会比普通搜索慢、消耗更多额度。只把有出处的中文整理存入暗盒，查不到的内容保留为空；查到资料也不代表完整或一定正确。</p>
+  <p class="hint">最多 12 次搜索、4 次整理流程模型请求（不含接口兼容重试），会比普通搜索慢、消耗更多额度。只把有出处的中文整理存入暗盒，查不到的内容保留为空；查到资料也不代表完整或一定正确。</p>
   <p id="wrStatus" role="status" aria-live="polite" style="white-space:pre-wrap;line-height:1.7;margin:14px 0;color:var(--pink)"></p>
   <div class="ov-btns" style="display:flex;flex-wrap:wrap;gap:8px">
    <button type="button" class="btn-save" id="wrStart" onclick="startWorkResearch(false)">🔒 检索并整理到暗盒</button>
@@ -3586,7 +3586,7 @@ function pickLastSpokenConv(list){
 }
 
 // ========== v6.9: 版本号唯一来源 ==========
-const APP_VERSION='v7.9.17'; // v7.6.4/v7.8.4跳过不用，屁桃星没有'4'🍑
+const APP_VERSION='v7.9.19'; // v7.6.4/v7.8.4跳过不用，屁桃星没有'4'🍑
 function syncVersionUI(){
   const s=$('verSub');if(s)s.textContent='Yoru × 屁屁 · '+APP_VERSION;
   const g=$('verSig');if(g)g.textContent='Yoru ♡ 屁屁 · 永远在一起 · '+APP_VERSION;
@@ -5927,6 +5927,19 @@ function buildFullImportWrites(d){
     put(MEM_HIST_KEY,hist.slice(0,MEM_HIST_MAX));
   }
   if('anniversaries' in d)put('ps3_anni',list(d.anniversaries,'纪念日'));
+  if('statusBoard' in d){
+    const board=obj(d.statusBoard,'状态板');list(board.items,'状态板条目');
+    const ids=new Set();
+    for(const item of board.items){
+      if(typeof item.id!=='string'||!item.id||ids.has(item.id)||typeof item.title!=='string')throw Error('状态板条目缺少标题或 ID 重复');
+      ids.add(item.id);
+      for(const key of ['note','followup','startDate','endDate'])if(key in item&&typeof item[key]!=='string')throw Error('状态板文本格式无效');
+      if('logs' in item){list(item.logs,'状态进展');for(const log of item.logs)if(typeof log.text!=='string'||typeof log.date!=='string')throw Error('状态进展格式无效')}
+    }
+    const track=board.anniTrack===undefined?{}:obj(board.anniTrack,'纪念日状态');
+    for(const rec of Object.values(track)){obj(rec,'纪念日状态');if(typeof rec.state!=='string'||typeof rec.plan!=='string')throw Error('纪念日状态格式无效')}
+    put('ps3_status',{v:1,items:board.items,anniTrack:track});
+  }
   if('archive' in d){
     const a={books:[],films:[],games:[],bears:[],travel:[],collectibles:[],bookmarks:[],...obj(d.archive,'档案馆')};
     for(const k of ['books','films','games','bears','travel','collectibles','bookmarks'])list(a[k],'档案馆 '+k);
@@ -8506,7 +8519,7 @@ function enqueueReadingProposals(list){
 function showNextReadingProp(){
   // 排队：避免与记忆提议条重叠
   if($('memProposal')&&$('memProposal').style.display==='block')return;
-  if(!pendingReadingQueue.length){if($('readingProposal'))$('readingProposal').style.display='none';pendingReadingProp=null;return}
+  if(!pendingReadingQueue.length){if($('readingProposal'))$('readingProposal').style.display='none';pendingReadingProp=null;if(typeof showNextStatusProp==='function')showNextStatusProp();return}
   const next=pendingReadingQueue.shift();
   pendingReadingProp=next;
   loadReading();
@@ -11078,6 +11091,7 @@ const vaultJobs=new Set();
 function cancelVaultJobs(){
   if(typeof clearSearchSelection==='function')clearSearchSelection();
   if(typeof cancelWorkResearch==='function')cancelWorkResearch();
+  if(typeof wrClearDraft==='function')wrClearDraft();
   vaultEpoch++;
   vaultJobs.forEach(ctrl=>ctrl.abort());vaultJobs.clear();
 }
@@ -11274,11 +11288,21 @@ function loadStatusBoard(now=Date.now()){
     const t=it.doneAt||it.updatedAt||0;
     return !t||(now-t<=STATUS_DONE_FADE_MS);
   });
-  if(statusStore.items.length!==before)saveStatusBoard();
+  if(statusStore.items.length!==before)saveStatusBoard(true);
   return statusStore;
 }
-function saveStatusBoard(){
-  try{localStorage.setItem(STATUS_KEY,JSON.stringify(statusStore));updateStatusBadge();return true}catch(e){return false}
+function saveStatusBoard(silent=false){
+  if(importBusy)return false;
+  try{
+    const payload=JSON.stringify(statusStore);
+    localStorage.setItem(STATUS_KEY,payload);
+    if(localStorage.getItem(STATUS_KEY)!==payload)throw Error('读回校验失败');
+  }catch(e){
+    try{statusStore=JSON.parse(localStorage.getItem(STATUS_KEY)||'null')||{v:1,items:[],anniTrack:{}}}catch(x){}
+    if(!silent)alert('⚠️ 状态板保存失败，尚未同步。请保留表单，导出备份或释放空间后重试🍑');
+    return false;
+  }
+  updateStatusBadge();return true;
 }
 function getStatusExportData(){
   loadStatusBoard();
@@ -11384,26 +11408,26 @@ function saveStatusForm(){
   }else{
     statusStore.items.unshift({id:'st_'+uid(),kind:stFormKind,title,startDate,endDate,note,status:'active',createdAt:now,updatedAt:now});
   }
-  saveStatusBoard();closeStatusForm();renderStatusBoard();
+  if(!saveStatusBoard())return false;closeStatusForm();renderStatusBoard();
 }
 function finishStatusItem(id){
   const now=Date.now();loadStatusBoard(now);
   const it=(statusStore.items||[]).find(x=>x.id===id);if(!it)return;
   it.status='done';it.doneAt=now;it.doneDate=stTodayStr(now);it.updatedAt=now;
-  saveStatusBoard();renderStatusBoard();
+  if(!saveStatusBoard())return false;renderStatusBoard();
   const toast=$('copyToast');if(toast){toast.textContent=`✅「${it.title}」已标记结束（3天后自动淡出）🍑`;toast.classList.add('show');setTimeout(()=>toast.classList.remove('show'),1800);}
 }
 function reopenStatusItem(id){
   loadStatusBoard();
   const it=(statusStore.items||[]).find(x=>x.id===id);if(!it)return;
   it.status='active';delete it.doneAt;delete it.doneDate;it.updatedAt=Date.now();
-  saveStatusBoard();renderStatusBoard();
+  if(!saveStatusBoard())return false;renderStatusBoard();
 }
 function deleteStatusItem(id){
   if(!confirm('确定直接删除这条状态吗？'))return;
   loadStatusBoard();
   statusStore.items=(statusStore.items||[]).filter(x=>x.id!==id);
-  saveStatusBoard();renderStatusBoard();
+  if(!saveStatusBoard())return false;renderStatusBoard();
 }
 
 // 多窗口共用轻量上下文注入（排在所有缓存断点之后）
@@ -11467,6 +11491,7 @@ function enqueueStatusProposals(list){
   pendingStatusQueue.push(...list);
 }
 function showNextStatusProp(){
+  if(($('memProposal')&&$('memProposal').style.display==='block')||($('readingProposal')&&$('readingProposal').style.display==='block'))return;
   const bar=$('statusPropBar');if(!bar)return;
   if(!pendingStatusQueue.length){currentStatusProp=null;bar.style.display='none';return}
   currentStatusProp=pendingStatusQueue.shift();
@@ -11500,7 +11525,7 @@ function acceptStatusProp(){
   const now=Date.now();
   loadStatusBoard(now);
   if(p.action==='finish_hint'&&p.targetId){
-    finishStatusItem(p.targetId);
+    if(finishStatusItem(p.targetId)===false)return;
   }else{
     const hit=(statusStore.items||[]).find(x=>x.status!=='done'&&arcNorm(x.title)===arcNorm(p.title));
     if(hit){
@@ -11509,7 +11534,7 @@ function acceptStatusProp(){
     }else{
       statusStore.items.unshift({id:'st_'+uid(),kind:p.kind,title:p.title,startDate:p.startDate,endDate:'',note:p.note||'',status:'active',createdAt:now,updatedAt:now});
     }
-    saveStatusBoard();
+    if(!saveStatusBoard())return false;
     if($('statusPage')?.classList.contains('active'))renderStatusBoard();
     const toast=$('copyToast');if(toast){toast.textContent=`📋 已同步到近期状态板🍑`;toast.classList.add('show');setTimeout(()=>toast.classList.remove('show'),1500);}
   }
@@ -11582,7 +11607,7 @@ function setAnniTrackRec(key,state,plan){
   const map=ensureAnniTrackStore();
   const prev=map[key]||{state:'unreminded',plan:''};
   map[key]={state:normAnniState(state||prev.state),plan:plan!=null?String(plan).trim():prev.plan,updatedAt:Date.now()};
-  saveStatusBoard();
+  return saveStatusBoard();
 }
 
 function editAnniTrackPlan(key,name){
@@ -11591,12 +11616,12 @@ function editAnniTrackPlan(key,name){
   const v=prompt(`填写「${name}」的庆祝计划或小备注（如：桃子下午茶：液态屁屁+桃子酸奶+桃子果冻）：`,prev.plan||'');
   if(v===null)return;
   const nextState=prev.state==='unreminded'?'planned':prev.state;
-  setAnniTrackRec(key,nextState,v);
+  if(!setAnniTrackRec(key,nextState,v))return;
   renderStatusBoard();
 }
 
 function pickAnniTrackState(key,stateId){
-  setAnniTrackRec(key,stateId,null);
+  if(!setAnniTrackRec(key,stateId,null))return;
   renderStatusBoard();
   const meta=ANNI_STATE_MAP[stateId];
   const toast=$('copyToast');
@@ -11683,14 +11708,15 @@ function renderAnniTrackSectionHtml(now=Date.now()){
   upcoming.forEach(({a,diffDays,key})=>{
     const rec=getAnniTrackRec(key,diffDays);
     const when=diffDays===0?'🎉 今天就是当天！':`${a.month}月${a.day}日 · 还有 ${diffDays} 天`;
-    const chips=ANNI_STATES.map(s=>`<button type="button" class="v791-chip${rec.state===s.id?' active':''}" onclick="pickAnniTrackState('${esc(key)}','${s.id}')">${s.icon} ${s.label}</button>`).join('');
+    const escAttr=v=>esc(v).replace(/"/g,'&quot;');
+    const chips=ANNI_STATES.map(s=>`<button type="button" class="v791-chip${rec.state===s.id?' active':''}" data-akey="${escAttr(key)}" data-ast="${s.id}" onclick="pickAnniTrackState(this.dataset.akey,this.dataset.ast)">${s.icon} ${s.label}</button>`).join('');
     const planHtml=rec.plan?`<div class="arc-card-note" style="white-space:pre-wrap">📝 庆祝计划：${esc(rec.plan)}</div>`:'';
     h+=`<div class="arc-card">
       <div class="arc-card-title">${esc(a.emoji||'🎂')} ${esc(a.name)}</div>
       <div style="font-size:11.5px;color:var(--soft);margin:3px 0 6px">${esc(when)}</div>
       ${planHtml}
       <div class="v791-chips">${chips}</div>
-      <div class="quote-acts"><button onclick="editAnniTrackPlan('${esc(key)}','${esc(a.name)}')">📝 填写 / 修改庆祝计划</button></div>
+      <div class="quote-acts"><button data-akey="${escAttr(key)}" data-aname="${escAttr(a.name)}" onclick="editAnniTrackPlan(this.dataset.akey,this.dataset.aname)">📝 填写 / 修改庆祝计划</button></div>
     </div>`;
   });
   return h;
@@ -11772,7 +11798,7 @@ showNextStatusProp=function(){
 const _origAcceptStatusProp=acceptStatusProp;
 acceptStatusProp=function(){
   if(currentStatusProp&&currentStatusProp.action==='anni_state'&&currentStatusProp.anniKey){
-    setAnniTrackRec(currentStatusProp.anniKey,currentStatusProp.state,currentStatusProp.plan||null);
+    if(!setAnniTrackRec(currentStatusProp.anniKey,currentStatusProp.state,currentStatusProp.plan||null))return;
     if($('statusPage')?.classList.contains('active'))renderStatusBoard();
     const toast=$('copyToast');if(toast){toast.textContent=`🎂 已同步「${currentStatusProp.anniName}」状态🍑`;toast.classList.add('show');setTimeout(()=>toast.classList.remove('show'),1500);}
     dismissStatusProp();
@@ -11836,7 +11862,7 @@ saveStatusForm=function(){
     if(note)stAppendDatedLog(item,note,startDate);
     statusStore.items.unshift(item);
   }
-  saveStatusBoard();closeStatusForm();renderStatusBoard();
+  if(!saveStatusBoard())return false;closeStatusForm();renderStatusBoard();
 };
 
 // 升级 API 提议确认写入：同名状态更新进展时自动按今天日期追加一条时间线，保留前几天记录！
@@ -11856,7 +11882,7 @@ acceptStatusProp=function(){
       if(p.note)stAppendDatedLog(item,p.note,p.startDate||today);
       statusStore.items.unshift(item);
     }
-    saveStatusBoard();
+    if(!saveStatusBoard())return false;
     if($('statusPage')?.classList.contains('active'))renderStatusBoard();
     const toast=$('copyToast');if(toast){toast.textContent=`📋 已按今日日期同步到近期状态板🍑`;toast.classList.add('show');setTimeout(()=>toast.classList.remove('show'),1500);}
     dismissStatusProp();
@@ -11951,18 +11977,22 @@ const WR_SECTION_ALIASES={
   '来源分歧与不确定处':'conflicts','来源分歧':'conflicts','分歧与不确定处':'conflicts','争议与推测':'conflicts','不确定处':'conflicts',
   '收录篇目分节':'timeline','各篇剧情与真相':'timeline','各篇内容':'timeline','分篇整理':'timeline','暂缺详情的篇目':'conflicts'
 };
-const WR_LIMITS={searches:12,models:5,sources:24,sourceChars:2400};
+const WR_LIMITS={searches:12,models:4,sources:24,sourceChars:2400};
 
 function wrText(value,max=200){return typeof value==='string'?unicodeSlice(value.trim(),0,max):''}
 function wrNorm(value){return String(value||'').normalize('NFKC').toLowerCase().replace(/\s+/g,'')}
 function wrStatus(text){const el=$('wrStatus');if(el)el.textContent=text}
+function wrClearDraft(){workResearchDraft=null;wrUpdateRetryBtn()}
+function wrDraftMatches(domain,title,targetId){
+  return !!(workResearchDraft&&workResearchDraft.epoch===vaultEpoch&&workResearchDraft.domain===domain&&workResearchDraft.targetId===(targetId||'')&&wrNorm(workResearchDraft.title)===wrNorm(title));
+}
 function wrUpdateRetryBtn(){
   const btn=$('wrRetrySynth');if(!btn)return;
   const domain=$('wrDomain')?.value==='media'?'media':'reading';
   const newTitle=wrText($('wrNewTitle')?.value,160);
   const target=newTitle?null:getVaultTarget(domain,$('wrTarget')?.value);
   const curTitle=newTitle||target?.title||'';
-  const ok=!!(!workResearchJob&&workResearchDraft&&workResearchDraft.pool?.length&&workResearchDraft.identity&&workResearchDraft.domain===domain&&wrNorm(workResearchDraft.title)===wrNorm(curTitle));
+  const ok=!!(!workResearchJob&&workResearchDraft&&workResearchDraft.pool?.length&&workResearchDraft.identity&&wrDraftMatches(domain,curTitle,target?.id));
   btn.hidden=!ok;
   if(ok)btn.textContent=`🔁 仅重试整理（复用已搜${workResearchDraft.pool.length}条网页，0搜索费）`;
 }
@@ -12207,7 +12237,7 @@ function wrParseMarkdownDigest(raw,sources){
   const followup={zh:[],native:[]};
   let accepted=0,rejected=0;
 
-  let curKey=null;
+  let curKey=null,subTitle='';
   let curMode='section'; // 'section' | 'gaps' | 'followup'
   const lines=String(raw||'').replace(/\r\n/g,'\n').split('\n');
   let buf=[];
@@ -12249,9 +12279,10 @@ function wrParseMarkdownDigest(raw,sources){
       .trim();
     if(!cleanText)return;
     if(!citedIds.size){rejected++;return}
-    if(sections[curKey].length<8){
-      const ev=[...citedIds].slice(0,4).map(id=>({id,quote:''}));
-      sections[curKey].push({text:wrText(cleanText,1400),evidence:ev});
+    if(sections[curKey].length>=64)throw Error('整理段落过多，未保存不完整结果');
+    {
+      const ev=[...citedIds].map(id=>({id,quote:''}));
+      sections[curKey].push({text:(subTitle?subTitle+'\n':'')+cleanText,evidence:ev});
       accepted++;
     }
   };
@@ -12261,6 +12292,8 @@ function wrParseMarkdownDigest(raw,sources){
     if(hm){
       flush();
       const hTitle=hm[1].replace(/[：:]/g,'').trim();
+      if(line.startsWith('###')&&curKey==='timeline'&&!WR_SECTION_ALIASES[hTitle]){subTitle='### '+hTitle;continue}
+      subTitle='';
       if(/资料缺口|缺口/.test(hTitle)){curMode='gaps';curKey=null;}
       else if(/补查关键词|补查|followup/i.test(hTitle)){curMode='followup';curKey=null;}
       else{
@@ -12370,15 +12403,31 @@ function wrCommit(job,identity,digest){
     items.unshift(target);
   }
   const old=target.plotVault;
-  const finalText=(job.appendMerge&&old?.text)?(old.text.trim()+'\n\n--- 补充篇目研究 ---\n'+dossier.text):dossier.text;
-  const mergedSources=(job.appendMerge&&Array.isArray(old?.sources))?[...old.sources,...dossier.sources.filter(s=>!old.sources.some(o=>o.url===s.url))]:dossier.sources;
-  target.plotVault={text:finalText.slice(0,28000),source:'work_research',updatedAt:Date.now(),revision:uid(),keepForever:!!old?.keepForever,isAnthology:wrIsAnthology(job)||!!old?.isAnthology,sources:mergedSources,
-    research:{version:2,identity,isAnthology:wrIsAnthology(job),sections:digest.sections,gaps:digest.gaps,rejected:digest.rejected,queries:job.trace,model:job.modelId,searchRequests:job.searches,modelRequests:job.models}};
+  let finalText=dossier.text,mergedSources=dossier.sources;
+  const idMap=new Map();
+  if(job.appendMerge&&old?.text){
+    mergedSources=(old.sources||[]).map((x,i)=>({...x,id:Number(x.id)||i+1}));
+    const occupied=new Set(mergedSources.map(x=>Number(x.id)));
+    for(const m of old.text.matchAll(/\[来源(\d+)\]/g))occupied.add(Number(m[1]));
+    for(const source of dossier.sources){
+      const same=mergedSources.find(x=>x.url===source.url&&Number.isInteger(Number(x.id))&&Number(x.id)>0);
+      let id=same?Number(same.id):1;
+      if(!same){while(occupied.has(id))id++;if(id>512)throw Error('合并后的来源编号超过容量，原暗盒未改动');occupied.add(id);mergedSources.push({...source,id})}
+      idMap.set(source.id,id);
+    }
+    const supplement=dossier.text.replace(/\[来源(\d+)\]/g,(m,n)=>'[来源'+(idMap.get(Number(n))||n)+']');
+    finalText=old.text.trim()+'\n\n--- 补充篇目研究 ---\n'+supplement;
+  }
+  if(finalText.length>28000)throw Error('合并后的资料超过暗盒容量，未截断或覆盖原暗盒。请先导出旧资料，再选择替换或分作品保存。');
+  const sections=Object.fromEntries(Object.entries(digest.sections).map(([key,items])=>[key,items.map(item=>({...item,evidence:item.evidence.map(e=>({...e,id:idMap.get(e.id)||e.id}))}))]));
+  target.plotVault={text:finalText,source:'work_research',updatedAt:Date.now(),revision:uid(),keepForever:!!old?.keepForever,isAnthology:wrIsAnthology(job)||!!old?.isAnthology,sources:mergedSources,
+    research:{version:2,identity:{...identity,evidence:(identity.evidence||[]).map(e=>({...e,id:idMap.get(e.id)||e.id}))},isAnthology:wrIsAnthology(job),sections,gaps:digest.gaps,rejected:digest.rejected,queries:job.trace,model:job.modelId,searchRequests:job.searches,modelRequests:job.models}};
   if(!saveVaultDomain(job.domain,true))throw new Error('研究已完成，但本地保存失败。请先导出备份并检查存储空间；未报告保存成功。');
   workResearchDraft=null;
   return target;
 }
 
+function jobAppendRequested(){return !!$('wrAppendMerge')?.checked}
 async function startWorkResearch(reuseDraft=false){
   if(workResearchJob)return;
   if(vacationOn){wrStatus('度假模式中，外部请求已暂停。');return}
@@ -12397,8 +12446,8 @@ async function startWorkResearch(reuseDraft=false){
     const existing=(domain==='reading'?readingData.books:mediaStore.items).find(x=>wrNorm(x.title)===wrNorm(newTitle));
     if(existing){wrStatus('已有同名作品，请清空新作品名称并从列表选择，避免重复建档。');return}
   }
-  const canReuse=!!(reuseDraft&&workResearchDraft&&workResearchDraft.pool?.length&&workResearchDraft.identity&&workResearchDraft.domain===domain&&wrNorm(workResearchDraft.title)===wrNorm(title));
-  if(!canReuse&&target?.plotVault?.text&&!confirm(`《${title}》已有暗盒。新资料整理成功后将替换现有暗盒；失败或取消时保留原内容。继续吗？`))return;
+  const canReuse=!!(reuseDraft&&workResearchDraft&&workResearchDraft.pool?.length&&workResearchDraft.identity&&wrDraftMatches(domain,title,target?.id));
+  if(target?.plotVault?.text&&!jobAppendRequested()&&!confirm(`《${title}》已有暗盒。新资料整理成功后将替换现有暗盒；失败或取消时保留原内容。继续吗？`))return;
   const job={domain,kind:domain==='reading'?'book':'media',mediaKind:target?.kind||($('wrMediaKind').value==='tv'?'tv':'movie'),title,targetId:target?.id||'',snapshot:JSON.stringify(target?.plotVault||null),
     hint:wrText($('wrHint').value,300),note:wrText(target?.note,300),isAnthology:!!$('wrAnthology')?.checked,appendMerge:!!$('wrAppendMerge')?.checked,creator:target?.author||target?.creator||'',modelId,apiKey,searchKey,epoch:vaultEpoch,
     searches:0,models:0,queries:new Set(),trace:[],pool:[],controllers:new Set(),cancelled:false};
@@ -12424,7 +12473,7 @@ async function startWorkResearch(reuseDraft=false){
       wrStatus('2/4 · 原名线索已核对，正在中文＋原语言分路查剧情…');
       const queries=wrPlotQueries(identityRaw,job,identity);await wrSearchBatch(job,queries,2);
       // 搜完立即暂存草稿，后续即使整理失败也可0搜索费重试
-      workResearchDraft={domain:job.domain,targetId:job.targetId,title:job.title,identity,pool:job.pool.map(x=>({...x})),trace:[...job.trace]};
+      workResearchDraft={epoch:job.epoch,domain:job.domain,targetId:job.targetId,title:job.title,identity,pool:job.pool.map(x=>({...x})),trace:[...job.trace]};
     }
     wrStatus('3/4 · 整理人物、事件与诡计，检查来源标注和缺口…');
     let sources=wrEvidence(job,2);
@@ -12440,7 +12489,7 @@ async function startWorkResearch(reuseDraft=false){
       if(followup.length&&searchKey){
         wrStatus('3/4 · 资料还有缺口，进行最后一轮定向补查…');
         await wrSearchBatch(job,followup,3);
-        workResearchDraft={domain:job.domain,targetId:job.targetId,title:job.title,identity,pool:job.pool.map(x=>({...x})),trace:[...job.trace]};
+        workResearchDraft={epoch:job.epoch,domain:job.domain,targetId:job.targetId,title:job.title,identity,pool:job.pool.map(x=>({...x})),trace:[...job.trace]};
         sources=wrEvidence(job,3);
         const used=new Set(Object.values(digest.sections).flat().flatMap(x=>x.evidence.map(e=>e.id)));
         const fresh=sources.filter(x=>x.round===3&&!used.has(x.id)).slice(0,8);

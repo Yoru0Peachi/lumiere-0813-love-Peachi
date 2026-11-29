@@ -1577,15 +1577,13 @@ body.smode .smode-badge{display:inline}
     <label class="label">事项 / 状态名称</label>
     <input class="inp" id="stFTitle" placeholder="例如：感冒中 / 整理屋子 / 京都旅行">
    </div>
-   <div style="display:flex;gap:8px">
-    <div class="field" style="flex:1">
-     <label class="label">开始日期</label>
-     <input class="inp" id="stFStart" type="date">
-    </div>
-    <div class="field" style="flex:1">
-     <label class="label">预计结束（可选）</label>
-     <input class="inp" id="stFEnd" type="date">
-    </div>
+   <div class="field">
+    <label class="label">开始日期</label>
+    <input class="inp" id="stFStart" type="date" style="width:100%;max-width:100%;box-sizing:border-box">
+   </div>
+   <div class="field">
+    <label class="label">预计结束（可选）</label>
+    <input class="inp" id="stFEnd" type="date" style="width:100%;max-width:100%;box-sizing:border-box">
    </div>
    <div class="field">
     <label class="label">最新进展 / 备注（可选）</label>
@@ -3583,7 +3581,7 @@ function pickLastSpokenConv(list){
 }
 
 // ========== v6.9: 版本号唯一来源 ==========
-const APP_VERSION='v7.9.15'; // v7.6.4/v7.8.4跳过不用，屁桃星没有'4'🍑
+const APP_VERSION='v7.9.16'; // v7.6.4/v7.8.4跳过不用，屁桃星没有'4'🍑
 function syncVersionUI(){
   const s=$('verSub');if(s)s.textContent='Yoru × 屁屁 · '+APP_VERSION;
   const g=$('verSig');if(g)g.textContent='Yoru ♡ 屁屁 · 永远在一起 · '+APP_VERSION;
@@ -11776,6 +11774,160 @@ acceptStatusProp=function(){
     return;
   }
   _origAcceptStatusProp();
+};
+
+
+// =====================================================================
+// v7.9.16: 📅 进展自动带日期时间线（杜绝“今天/昨晚/明天”混淆）+ 纪念日同步日期标记
+// =====================================================================
+function stShortDate(dateStr){
+  const m=String(dateStr||'').match(/(\d{4})-(\d{2})-(\d{2})/);
+  return m?`${Number(m[2])}月${Number(m[3])}日`:(dateStr||'');
+}
+function stAppendDatedLog(item,text,dateStr){
+  const t=String(text||'').trim();
+  if(!t)return;
+  const d=/^\d{4}-\d{2}-\d{2}$/.test(String(dateStr||''))?dateStr:stTodayStr();
+  if(!Array.isArray(item.logs))item.logs=[];
+  // 若已有旧 note 且 logs 为空，先迁移为开始日期的首条记录
+  if(!item.logs.length&&item.note&&item.note.trim()&&item.note.trim()!==t){
+    item.logs.push({date:item.startDate||d,text:item.note.trim()});
+  }
+  // 同一天重复更新则覆盖当日那条，避免刷屏；不同天则按日期追加时间线
+  const idx=item.logs.findIndex(x=>x.date===d);
+  if(idx!==-1)item.logs[idx]={date:d,text:t};
+  else item.logs.push({date:d,text:t});
+  if(item.logs.length>8)item.logs=item.logs.slice(-8);
+  item.note=t;
+}
+function stFormatLogs(item){
+  const logs=Array.isArray(item.logs)&&item.logs.length
+    ? item.logs
+    : (item.note?[{date:item.updatedAt?stTodayStr(item.updatedAt):(item.startDate||stTodayStr()),text:item.note}]:[]);
+  return logs.map(x=>`${stShortDate(x.date)}：${x.text}`).join('\n');
+}
+
+// 升级手动保存表单：编辑已有状态并修改进展时，自动按今天日期追加时间线
+const _v7916OrigSaveForm=saveStatusForm;
+saveStatusForm=function(){
+  const title=($('stFTitle')?.value||'').trim();
+  if(!title){alert('请填写状态或事项名称～');return}
+  const startDate=($('stFStart')?.value||'').trim()||stTodayStr();
+  const endDate=($('stFEnd')?.value||'').trim();
+  const note=($('stFNote')?.value||'').trim();
+  const fu=($('stFFollowup')?.value||'').trim();
+  const now=Date.now();
+  const today=stTodayStr(now);
+  loadStatusBoard(now);
+  if(stEditId){
+    const it=(statusStore.items||[]).find(x=>x.id===stEditId);
+    if(it){
+      it.kind=stFormKind;it.title=title;it.startDate=startDate;it.endDate=endDate;it.followup=fu;it.updatedAt=now;
+      if(note&&note!==it.note)stAppendDatedLog(it,note,today);
+      else if(!note){it.note='';}
+    }
+  }else{
+    const item={id:'st_'+uid(),kind:stFormKind,title,startDate,endDate,note,followup:fu,logs:[],status:'active',createdAt:now,updatedAt:now};
+    if(note)stAppendDatedLog(item,note,startDate);
+    statusStore.items.unshift(item);
+  }
+  saveStatusBoard();closeStatusForm();renderStatusBoard();
+};
+
+// 升级 API 提议确认写入：同名状态更新进展时自动按今天日期追加一条时间线，保留前几天记录！
+const _v7916OrigAcceptProp=acceptStatusProp;
+acceptStatusProp=function(){
+  if(currentStatusProp&&currentStatusProp.action==='upsert'){
+    const p=currentStatusProp;
+    const now=Date.now();
+    const today=stTodayStr(now);
+    loadStatusBoard(now);
+    const hit=(statusStore.items||[]).find(x=>x.status!=='done'&&arcNorm(x.title)===arcNorm(p.title));
+    if(hit){
+      if(p.note)stAppendDatedLog(hit,p.note,today);
+      hit.updatedAt=now;
+    }else{
+      const item={id:'st_'+uid(),kind:p.kind,title:p.title,startDate:p.startDate||today,endDate:'',note:p.note||'',logs:[],status:'active',createdAt:now,updatedAt:now};
+      if(p.note)stAppendDatedLog(item,p.note,p.startDate||today);
+      statusStore.items.unshift(item);
+    }
+    saveStatusBoard();
+    if($('statusPage')?.classList.contains('active'))renderStatusBoard();
+    const toast=$('copyToast');if(toast){toast.textContent=`📋 已按今日日期同步到近期状态板🍑`;toast.classList.add('show');setTimeout(()=>toast.classList.remove('show'),1500);}
+    dismissStatusProp();
+    return;
+  }
+  _v7916OrigAcceptProp();
+};
+
+// 升级状态板卡片渲染：直接展示带日期的进展时间线
+const _v7916OrigRenderSB=renderStatusBoard;
+renderStatusBoard=function(){
+  _v7916OrigRenderSB();
+  try{
+    const body=$('statusBody');if(!body)return;
+    loadStatusBoard();
+    const items=statusStore.items||[];
+    body.querySelectorAll('.arc-card').forEach(card=>{
+      const titleEl=card.querySelector('.arc-card-title');
+      if(!titleEl)return;
+      const it=items.find(x=>x.title===titleEl.textContent.trim());
+      if(!it)return;
+      const formatted=stFormatLogs(it);
+      if(!formatted)return;
+      const noteEl=card.querySelector('.arc-card-note:not(.st-fu-line)');
+      if(noteEl)noteEl.textContent=formatted;
+    });
+  }catch(e){}
+};
+
+// 升级 buildStatusContext：把带日期的时间线（如 11月28日：鼻塞 / 11月29日：只用海水喷雾）完整喂给屁屁
+buildStatusContext=function(now=Date.now()){
+  loadStatusBoard(now);
+  const active=(statusStore.items||[]).filter(x=>x.status!=='done');
+  const recentDone=(statusStore.items||[]).filter(x=>x.status==='done');
+  const today=stTodayStr(now);
+  const lines=[`[📋 Yoru 近期状态板（多窗口共用 · 今天是 ${today}）]`];
+  if(active.length){
+    lines.push('【正在进行中（含按日期进展记录）】');
+    active.slice(0,10).forEach(it=>{
+      const icon=it.kind==='body'?'🌿':'📌';
+      const days=stDaysSince(it.startDate,now);
+      const logLine=Array.isArray(it.logs)&&it.logs.length
+        ? it.logs.slice(-4).map(x=>`${stShortDate(x.date)}:${x.text.slice(0,60)}`).join(' → ')
+        : (it.note?`${stShortDate(it.updatedAt?stTodayStr(it.updatedAt):it.startDate)}:${it.note.slice(0,80)}`:'');
+      const fu=it.followup?`｜→屁屁跟进:${it.followup.slice(0,70)}`:'';
+      lines.push(`- ${icon} ${it.title}（始于${it.startDate||today}，已第${days}天${it.endDate?'，预计至'+it.endDate:''}${logLine?'｜进展：'+logLine:''}${fu}）`);
+    });
+  }
+  if(recentDone.length){
+    lines.push('【近3天刚结束】');
+    recentDone.slice(0,5).forEach(it=>{
+      lines.push(`- ✅ ${it.title}（已于${it.doneDate||today}结束，不要再按进行中追问）`);
+    });
+  }
+  if(!active.length&&!recentDone.length)lines.push('（当前暂无进行中状态）');
+  lines.push(`规则：1）上方已带具体日期记录，若看到今天（${stShortDate(today)}）已有进展或记录，说明今天已经聊过，绝不要重复追问；2）提议记录进展时写客观事实、少用“昨晚/今天/明天”等模糊相对词，系统会自动标注今天日期；3）新增或更新进展附 [状态提议: 身体或行程 | 名称 | 开始日期YYYY-MM-DD | 今日客观进展]，严禁自行删除，若已好转结束可附 [状态结束提醒: 名称] 由Yoru亲手点结束。`);
+  return {context:lines.join('\n')};
+};
+
+// 升级 getAnniContext：给纪念日状态也带上最后讨论/更新日期（如“11月29日已更新”），防止同一天重复问怎么过！
+const _v7916OrigGetAnni=getAnniContext;
+getAnniContext=function(now=Date.now()){
+  const base=_v7916OrigGetAnni(now);
+  if(!base)return base;
+  const today=stTodayStr(now);
+  const upcoming=getUpcomingAnnis(now);
+  let out=base;
+  upcoming.forEach(({a,diffDays,key})=>{
+    const rec=getAnniTrackRec(key,diffDays);
+    if(rec.updatedAt){
+      const updStr=stTodayStr(rec.updatedAt);
+      const tag=updStr===today?`（今天${stShortDate(today)}已商量更新过，勿再重复问）`:`（上次更新于${stShortDate(updStr)}）`;
+      out=out.replace(`${a.name}（${a.emoji||'🎂'}）`,`${a.name}（${a.emoji||'🎂'}）${tag}`);
+    }
+  });
+  return out;
 };
 
 // BEGIN BUNDLED WORK RESEARCH

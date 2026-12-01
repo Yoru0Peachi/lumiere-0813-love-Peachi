@@ -999,7 +999,8 @@ body.smode .smode-badge{display:inline}
   <div class="sb-foot sb-foot-slim">
    <div class="storage-bar" id="storageBar">
     <div class="storage-label" id="storageLabel">存储：计算中…</div>
-    <div class="storage-track"><div class="storage-fill" id="storageFill" style="width:0%"></div></div>
+    <div class="storage-track" hidden><div class="storage-fill" id="storageFill" style="width:0%"></div></div>
+    <div id="storageNote" style="font-size:10px;line-height:1.5;opacity:.75;margin-top:4px;overflow-wrap:anywhere">容量由浏览器估算，请定期备份。</div>
    </div>
    <button class="sb-foot-btn" onclick="backToSettings()">⚙️ 全局设置</button>
   </div>
@@ -2322,9 +2323,12 @@ function deleteSelected(){
 }
 async function doRegen(){
   if(vacationOn){vacationToast('🏖️ 屁屁正在喝苹果汁～度假结束后再重新生成吧🍑🧃✨');return} // v7.4.1
-  const c=curConv();if(!c||loading)return;
+  if(genBusy())return;
+  const c=curConv();if(!c)return;
+  if(!$('apiKey').value.trim()||!(c.model||gModel)){rdToast('请先填写 API Key 并选择模型🍑');return}
   const m=c.messages;
-  if(m.length&&m[m.length-1].role==='assistant')m.pop();
+  const previous=m.at(-1)?.role==='assistant'?m.pop():null;
+  const baseLength=m.length;
   // v7.1.1 fix: 重新生成时带回联网搜索存档，标记与实际请求保持一致
   let sc=null;
   const lastUser=[...m].reverse().find(x=>x.role==='user');
@@ -2338,7 +2342,13 @@ async function doRegen(){
     }
   }
   lastErr='';lastDiag=null;loading=true;showStopBtn();render();
-  await callApi(c,sc);loading=false;hideStopBtn();render();
+  try{
+    const ok=await callApi(c,sc);
+    if(!ok&&previous){
+      m.splice(baseLength);m.push(previous);saveConv(c);
+      rdToast('本次重新生成未完成，原回复已保留🍑');
+    }
+  }finally{loading=false;hideStopBtn();render()}
 }
 
 // ========== v6.2: IndexedDB (50MB+ storage) ==========
@@ -2429,7 +2439,7 @@ const vacAborters=new Set();
 function apiFetch(url,opts){
   if(vacationOn)return Promise.reject(VacationError());
   if(opts?.headers&&Object.entries(opts.headers).some(([k,v])=>k.toLowerCase()==='authorization'&&/^Bearer\s*$/i.test(String(v))))return Promise.reject(new Error('请先在设置中填写 API Key；旧记录仍可查看🍑'));
-  if(typeof opts?.body==='string'){
+  if(typeof opts?.body==='string'&&new Headers(opts.headers||{}).get('Content-Type')?.includes('application/json')){
     try{opts={...opts,body:requestJSON(JSON.parse(opts.body))}}
     catch(e){return Promise.reject(new Error('请求数据无法序列化：'+e.message))}
   }
@@ -2460,6 +2470,7 @@ function setVacation(on){
   vacationOn=!!on;
   try{localStorage.setItem('ps3_vacation',JSON.stringify({on:vacationOn}))}catch(e){}
   if(vacationOn){
+    navRequestEpoch++;navBusy=false;closeNavPicker();
     cancelVaultJobs(); // include summary response bodies
     // v7.4.2: 立即中止所有进行中的外部请求，安静收尾，不自动重试
     vacAborters.forEach(t=>{t.vac=true;try{t.ctrl.abort()}catch(e){}});vacAborters.clear();
@@ -2498,16 +2509,17 @@ function saveConvs(){
       else if(savePending===0)setSaveInd('ok');
     });
   }else{
-    // Fallback to localStorage —— 5MB救生艇：这里保留最近300条上限（IndexedDB正常时无上限）
+    // Fallback preserves the complete history; quota failure is explicit, never silent truncation.
     try{
       const lite=convs.map(c=>{
-        const cleanMsgs=c.messages.slice(-300).map(m=>{
+        const cleanMsgs=c.messages.map(m=>{
           if(!m.atts||!m.atts.length)return m;
           return{...m,atts:m.atts.map(stripHeavyAtt)};
         });
         return{...c,messages:cleanMsgs};
       });
-      localStorage.setItem('ps3_c',JSON.stringify(lite));
+      const raw=JSON.stringify(lite);localStorage.setItem('ps3_c',raw);
+      if(localStorage.getItem('ps3_c')!==raw)throw Error('保存校验失败');
       setSaveInd('ok');
     }catch(e){setSaveInd('fail')} // v7.2: 存不下时不再沉默
   }
@@ -2690,12 +2702,18 @@ function loadMemV2(){
   }catch(e){}
 }
 function addTopicMem(tags,content,category,tier){
+  if(!saveMemV2())return false;
+  const prev=JSON.parse(JSON.stringify(memV2));
   const tagArr=Array.isArray(tags)?tags.filter(Boolean):(tags?String(tags).split(/[,，、\s]+/).filter(Boolean):[]);
   const cat=category?normMemCat(category):(memFilterCat!=='all'?memFilterCat:guessMemCategory(tagArr,content||''));
   memV2.topics.push({id:uid(),tags:tagArr,content:content||'',createdAt:Date.now(),category:cat,tier:normMemTier(tier)});
-  renderTopicMems();saveMemV2();
+  renderTopicMems();
+  if(saveMemV2())return true;
+  memV2=prev;renderTopicMems();return false;
 }
 function delTopicMem(id){
+  if(!saveMemV2())return false;
+  const prev=JSON.parse(JSON.stringify(memV2));
   const t=memV2.topics.find(x=>x.id===id);
   // v7.3.1: 所有删除都需二次确认（防误触），锁定条目用更强提示
   if(t&&t.locked){
@@ -2707,22 +2725,25 @@ function delTopicMem(id){
   // v7.4.3: 删除前自动存一份版本快照，误删可从版本历史一键找回
   if(!pushMemVersion('删除前自动保存'))return;
   memV2.topics=memV2.topics.filter(t=>t.id!==id);
-  renderTopicMems();saveMemV2();
+  renderTopicMems();
+  if(!saveMemV2()){memV2=prev;renderTopicMems();return false}
+  return true;
 }
 // v7.1: 记忆锁定 —— 锁定后整理助手只能原样保留
 function toggleMemLock(id){
-  saveMemV2(); // 先收DOM里的未保存编辑，避免丢失
+  if(!saveMemV2())return; // 保留未保存编辑，写入失败时停止切换
   const t=memV2.topics.find(x=>x.id===id);if(!t)return;
   t.locked=!t.locked;
-  try{localStorage.setItem('ps3_mem2',JSON.stringify(memV2))}catch(e){}
+  try{moveWrite('ps3_mem2',JSON.stringify(memV2))}catch(e){t.locked=!t.locked;alert('锁定状态未保存，请重试🍑')}
   renderTopicMems();
 }
 // v7.9.0: 活跃/休眠切换
 function toggleMemTier(id){
-  saveMemV2();
+  if(!saveMemV2())return;
   const t=memV2.topics.find(x=>x.id===id);if(!t)return;
+  const previous=t.tier;
   t.tier=t.tier==='dormant'?'active':'dormant';
-  try{localStorage.setItem('ps3_mem2',JSON.stringify(memV2))}catch(e){}
+  try{moveWrite('ps3_mem2',JSON.stringify(memV2))}catch(e){t.tier=previous;alert('休眠状态未保存，请重试🍑')}
   renderTopicMems();
 }
 function setMemFilterCat(cat){
@@ -2784,7 +2805,7 @@ function renderTopicMems(){
     d.className='tm-item'+(t.locked?' tm-locked':'')+(tier==='dormant'?' tm-dormant':'');
     d.dataset.id=t.id;d.dataset.ca=t.createdAt||Date.now();d.dataset.locked=t.locked?'1':'0';
     d.dataset.cat=cat;d.dataset.tier=tier;
-    d.innerHTML=`<div class="tm-meta-row"><select class="tm-cat" onchange="this.closest('.tm-item').dataset.cat=this.value;saveMemV2()">${memCatOptionsHtml(cat)}</select><button type="button" class="tm-tier-btn${tier==='dormant'?' dormant':''}" title="切换活跃/休眠：休眠记忆平时不注入，提到标签或回想时自动唤醒" onclick="toggleMemTier('${t.id}')">${tier==='dormant'?'💤 休眠':'☀️ 活跃'}</button></div><div class="tm-head"><input class="tm-tags" placeholder="标签（用逗号分隔）" value="${esc((t.tags||[]).join('，'))}" onchange="saveMemV2()"><button class="tm-lock" onclick="openMemoryMove('memory',${ti})" title="移动到档案馆">📦</button><button class="tm-lock${t.locked?' on':''}" title="锁定后整理助手只能原样保留" onclick="toggleMemLock('${t.id}')">${t.locked?'🔒':'🔓'}</button><button class="tm-del" onclick="delTopicMem('${t.id}')">✕</button></div><textarea class="tm-body" placeholder="记忆内容…" onchange="saveMemV2()">${esc(t.content)}</textarea>`;
+    d.innerHTML=`<div class="tm-meta-row"><select class="tm-cat" onchange="this.closest('.tm-item').dataset.cat=this.value;saveMemV2()">${memCatOptionsHtml(cat)}</select><button type="button" class="tm-tier-btn${tier==='dormant'?' dormant':''}" title="切换活跃/休眠：休眠记忆平时不注入，提到标签或回想时自动唤醒" onclick="toggleMemTier('${jsq(t.id)}')">${tier==='dormant'?'💤 休眠':'☀️ 活跃'}</button></div><div class="tm-head"><input class="tm-tags" placeholder="标签（用逗号分隔）" value="${esc((t.tags||[]).join('，'))}" onchange="saveMemV2()"><button class="tm-lock" onclick="openMemoryMove('memory',${ti})" title="移动到档案馆">📦</button><button class="tm-lock${t.locked?' on':''}" title="锁定后整理助手只能原样保留" onclick="toggleMemLock('${jsq(t.id)}')">${t.locked?'🔒':'🔓'}</button><button class="tm-del" onclick="delTopicMem('${jsq(t.id)}')">✕</button></div><textarea class="tm-body" placeholder="记忆内容…" onchange="saveMemV2()">${esc(t.content)}</textarea>`;
     el.appendChild(d);
   });
   renderMemCatBar();
@@ -2913,6 +2934,7 @@ function showMemProposal(tags,content,category){
 // v6.3: 记忆待审队列
 let pendingMemQueue=[];
 function showNextMemProp(){
+  if(pendingMemProp)return;
   if($('readingProposal')&&$('readingProposal').style.display==='block')return;
   if(!pendingMemQueue.length){$('memProposal').style.display='none';if(typeof showNextReadingProp==='function')showNextReadingProp();return}
   const next=pendingMemQueue.shift();
@@ -2921,7 +2943,7 @@ function showNextMemProp(){
 function acceptMemProp(){
   if(!pendingMemProp)return;
   const chosenCat=$('memPropCat')?.value||pendingMemProp.category||'uncat';
-  addTopicMem(pendingMemProp.tags,pendingMemProp.content,chosenCat,'active');
+  if(!addTopicMem(pendingMemProp.tags,pendingMemProp.content,chosenCat,'active'))return;
   $('memProposal').style.display='none';
   const toast=$('copyToast');toast.textContent='已存入记忆库 🍑';toast.classList.add('show');setTimeout(()=>{toast.classList.remove('show');toast.textContent='已复制到剪贴板 🍑'},1500);
   pendingMemProp=null;
@@ -3231,7 +3253,7 @@ function rollTurnEnds(c){
   const ends=[];let waiting=false;
   (c.messages||[]).forEach((m,i)=>{
     if(m.role==='user')waiting=true;
-    else if(m.role==='assistant'&&waiting&&typeof m.content==='string'&&m.content.trim()&&!/\[(?:已停止|度假暂停)\]/.test(m.content)){
+    else if(m.role==='assistant'&&waiting&&typeof m.content==='string'&&m.content.trim()&&!m.incomplete&&!/\[(?:已停止|度假暂停)\]/.test(m.content)){
       ends.push(i+1);waiting=false;
     }
   });
@@ -3315,7 +3337,7 @@ async function startAutoRollSum(){
   $('rollSumBarText').textContent='🍑 屁屁正在总结中…';
   try{
     // v7.6.2b: await前先拍好收件地址快照 —— 生成期间换屋会清掉rollSumPending，快照不可变
-    const snap={convId:c.id,fromIdx:rollSumPending.fromIdx,toIdx:rollSumPending.toIdx};
+    const snap=rollSnapshot(c,rollSumPending.fromIdx,rollSumPending.toIdx);
     const text=await generateRollSumText(c,snap.fromIdx,snap.toIdx);
     // v7.6.3b: 只在提示条仍属于本次摘要的对话时才隐藏 —— 生成期间B屋可能触发了自己的新提醒，不能误伤
     if(rollSumPending&&rollSumPending.convId===snap.convId)$('rollSumBar').style.display='none';
@@ -3333,6 +3355,7 @@ async function startAutoRollSum(){
     }
   }finally{$('rollSumBarBtn').disabled=false}
 }
+function rollSnapshot(c,fromIdx,toIdx){return {convId:c.id,fromIdx,toIdx,source:JSON.stringify(c.messages.slice(0,toIdx)),base:c.rollingSummary||''}}
 async function generateRollSumText(c,fromIdx,toIdx){
   const sumMid=getSumModelId(c);if(!sumMid)throw new Error(sumModelSettings.on?'已开启指定摘要模型但未选择，请先在设置中选择模型':'没有可用模型');
   // v7.6.2: 范围校验 —— 消息被删除后summarizedUpTo可能大于当前范围，直接请求会产生"第21-1条"空内容
@@ -3373,8 +3396,8 @@ async function generateRollSumText(c,fromIdx,toIdx){
   if(typeof choice?.message?.content==='string')text=choice.message.content;
   else if(typeof choice?.text==='string')text=choice.text; // 某些模型用text字段
   else if(typeof d.output==='string')text=d.output; // GLM某些版本
-  else if(d.choices?.[0]?.message?.reasoning_content&&!text)text='（模型只返回了思考过程，未生成摘要文本）';
-  if(!text){
+  if(choice?.finish_reason==='length')throw new Error('摘要被长度限制截断，未写入，请换模型或缩小总结范围');
+  if(!text.trim()){
     console.log('🍑 摘要响应结构:',JSON.stringify(d).slice(0,500));
     throw new Error('没有收到摘要内容（请查看控制台日志）');
   }
@@ -3396,6 +3419,7 @@ function confirmRollSum(){
     alert('⚠️ 这份摘要的原对话已被删除，未保存。摘要文字还在框里，可先手动复制🍑');
     return;
   }
+  if(target.toIdx>c.messages.length||(target.source!==undefined&&(target.source!==JSON.stringify(c.messages.slice(0,target.toIdx))||target.base!==(c.rollingSummary||'')))){alert('原对话或摘要在生成期间已被修改，请复制当前摘要后重新生成；本次未覆盖🍑');return}
   if(!text){
     // v7.6.2b: 保存为空 = 清除该对话的滚动摘要（归零覆盖范围），先确认
     if(!confirm('摘要内容为空。保存将清除对话「'+(c.title||'新对话')+'」的滚动摘要并重置覆盖范围，确定吗？'))return;
@@ -3441,7 +3465,7 @@ async function manualRollSum(){
   $('rollSumGenBtn').disabled=true;$('rollSumGenBtn').textContent='生成中…';
   try{
     // v7.6.2b: await前拍好收件地址快照 —— 生成期间换屋也只会写回原对话
-    const snap={convId:rollSumPending.convId,fromIdx:rollSumPending.fromIdx,toIdx:rollSumPending.toIdx};
+    const snap=rollSnapshot(c,rollSumPending.fromIdx,rollSumPending.toIdx);
     const text=await generateRollSumText(c,snap.fromIdx,snap.toIdx);
     rollSumReview=snap;
     closeConvSet();
@@ -3495,6 +3519,7 @@ function loadRollSumUI(){
 async function checkSummaryCompression(c){
   if(vacationOn)return; // v7.4.1: 度假中后台压缩静默跳过，不打扰也不报错
   if(!c?.rollingSummary)return;
+  const snapshot=c.rollingSummary;
   const segments=c.rollingSummary.split(/\n\n(?=📜 )/);
   if(segments.length<=3)return; // 3段以内不压缩
   // 压缩除最近2段之外的所有旧段落
@@ -3516,7 +3541,7 @@ async function checkSummaryCompression(c){
     if(!r.ok)return;
     const d=await r.json();
     const compressed=d.choices?.[0]?.message?.content;
-    if(!compressed)return;
+    if(!compressed||d.choices?.[0]?.finish_reason==='length'||vacationOn||convs.find(x=>x.id===c.id)!==c||c.rollingSummary!==snapshot)return;
     c.rollingSummary='📜 精华回顾（自动压缩）\n'+compressed+'\n\n'+keepRecent;
     saveConv(c);
     const toast=$('copyToast');toast.textContent='📜 旧摘要已自动压缩 🍑';toast.classList.add('show');
@@ -3586,7 +3611,7 @@ function pickLastSpokenConv(list){
 }
 
 // ========== v6.9: 版本号唯一来源 ==========
-const APP_VERSION='v7.9.19'; // v7.6.4/v7.8.4跳过不用，屁桃星没有'4'🍑
+const APP_VERSION='v7.10'; // v7.6.4/v7.8.4跳过不用，屁桃星没有'4'🍑
 function syncVersionUI(){
   const s=$('verSub');if(s)s.textContent='Yoru × 屁屁 · '+APP_VERSION;
   const g=$('verSig');if(g)g.textContent='Yoru ♡ 屁屁 · 永远在一起 · '+APP_VERSION;
@@ -4226,35 +4251,47 @@ async function deepSearch(userQuery,c){
   }
 }
 
-// ========== v6.2: STORAGE MONITOR ==========
-function checkStorage(){
+// ========== v7.10: STORAGE MONITOR ==========
+let storageCheckEpoch=0;
+function storageSize(bytes){
+  return bytes>=1024*1024*1024?(bytes/(1024*1024*1024)).toFixed(1)+' GB':(bytes/(1024*1024)).toFixed(1)+' MB';
+}
+async function checkStorage(){
+  const epoch=++storageCheckEpoch;
+  const label=$('storageLabel'),fill=$('storageFill'),note=$('storageNote');
+  if(!label||!fill||!note)return;
+  const dbReady=PeachDB.ready;
+  // Unknown quota must not look like an empty, unlimited disk.
+  fill.parentElement.hidden=true;fill.style.width='0%';fill.className='storage-fill';
+  let lsTotal=null;
   try{
-    // localStorage usage (settings, memories only)
-    let lsTotal=0;
+    lsTotal=0;
     for(let i=0;i<localStorage.length;i++){
       const key=localStorage.key(i);
-      lsTotal+=localStorage.getItem(key).length*2;
+      lsTotal+=(key.length+(localStorage.getItem(key)||'').length)*2;
     }
-    const lsMb=lsTotal/(1024*1024);
-    // Estimate conversation data size
-    const convSize=JSON.stringify(convs).length*2;
-    const convMb=convSize/(1024*1024);
-    const totalMb=lsMb+convMb;
-    if(PeachDB.ready){
-      // IndexedDB mode: much more space available
-      const maxMb=50;
-      const pct=Math.min(100,Math.round(totalMb/maxMb*100));
-      $('storageLabel').textContent=`存储：${totalMb.toFixed(1)}MB / ${maxMb}MB（${pct}%）💎`;
-      const fill=$('storageFill');fill.style.width=pct+'%';
-      fill.className='storage-fill'+(pct>=90?' danger':pct>=70?' warn':'');
-    }else{
-      const maxMb=5;
-      const pct=Math.min(100,Math.round(lsMb/maxMb*100));
-      $('storageLabel').textContent=`存储：${lsMb.toFixed(1)}MB / ${maxMb}MB（${pct}%）`;
-      const fill=$('storageFill');fill.style.width=pct+'%';
-      fill.className='storage-fill'+(pct>=90?' danger':pct>=70?' warn':'');
-    }
-  }catch(e){}
+  }catch(e){lsTotal=null}
+  if(!dbReady){
+    label.textContent='备用存储：'+(lsTotal===null?'用量未知':'约 '+storageSize(lsTotal));
+    // localStorage has a separate limit; an IndexedDB quota would mislead here.
+    note.textContent='备用存储容量有限，无法查询准确上限；请保留完整备份。';
+    return;
+  }
+  label.textContent='网站存储：容量未知';
+  note.textContent='浏览器未提供容量估算；不代表已满。请定期导出备份。';
+  try{
+    if(typeof navigator.storage?.estimate!=='function')return;
+    const estimate=await navigator.storage.estimate();
+    if(epoch!==storageCheckEpoch||PeachDB.ready!==dbReady)return;
+    const {usage,quota}=estimate||{};
+    if(!Number.isFinite(usage)||usage<0||!Number.isFinite(quota)||quota<=0)return;
+    const pct=Math.min(100,usage/quota*100);
+    const pctText=pct>0&&pct<0.1?'不足0.1%':pct.toFixed(1)+'%';
+    label.textContent='网站已用约 '+storageSize(usage)+' / 配额约 '+storageSize(quota)+'（'+pctText+'）';
+    note.textContent='含聊天与网站缓存；同源页面共享配额。配额会变化，不等于手机剩余空间，请定期备份。';
+    fill.parentElement.hidden=false;fill.style.width=pct+'%';
+    fill.className='storage-fill'+(pct>=90?' danger':pct>=70?' warn':'');
+  }catch(e){/* Keep the explicit unknown state on unsupported or denied queries. */}
 }
 
 // ========== v6.2: BACKUP REMINDER ==========
@@ -4365,11 +4402,11 @@ function checkConvLength(c){
   if(typeof PeachDB!=='undefined'&&PeachDB.ready)return; // v7.4.3: IndexedDB无300条硬上限，仅localStorage救生艇模式提醒
   const len=c.messages.length;
   const warned=c.lenWarnedAt||0; // v6.3.1: per-conversation instead of global
-  // v6.3: 按消息条数提醒（300条存储上限），阶梯式预警
+  // 备用存储长对话备份提醒（无消息条数截断）
   const thresholds=[
     {at:260,msg:'🍑 已经'+len+'条消息了，可以考虑摘要或开新对话～',dur:3000},
-    {at:280,msg:'🍑 快到300条上限了！建议做一次摘要或开新对话～',dur:4000},
-    {at:295,msg:'⚠️ 还差5条就到300条上限！请尽快开新对话或摘要保存🍑',dur:5000}
+    {at:280,msg:'🍑 当前使用备用存储，长对话请及时导出备份～',dur:4000},
+    {at:295,msg:'⚠️ 当前使用备用存储，请导出完整备份；若空间不足会提示保存失败🍑',dur:5000}
   ];
   for(const t of thresholds){
     if(len>=t.at&&warned<t.at){
@@ -4520,7 +4557,7 @@ let folders=[];
 let collapsedFolders={};
 let folderEditMode=false;
 // v6.9: 安全嵌入onclick属性内JS字符串的文件夹名（先转义\和'，再HTML转义处理"）
-function jsq(s){return esc(String(s).replace(/\\/g,'\\\\').replace(/'/g,"\\'"))}
+function jsq(s){return esc(JSON.stringify(String(s)).slice(1,-1).replace(/'/g,'\\u0027'))}
 let folderPins={}; // v6.9: 文件夹级置顶
 function loadFolders(){
   try{folders=JSON.parse(localStorage.getItem('ps3_folders')||'[]')}catch(e){folders=[]}
@@ -4769,6 +4806,7 @@ function exportAll(){
   document.body.appendChild(ov);
 }
 function doExportAll(includeKeys){
+  saveDraft();
   saveGlobal(); // Persist current settings without changing which secrets enter the backup.
   loadArchive(); // ensure fresh
   // v6.5: 导出时自动清理图片base64（节省空间）
@@ -4793,10 +4831,13 @@ function doExportAll(includeKeys){
       moodAllowDay:(typeof mood!=='undefined'?mood.allowDay:'')||'', // v7.6.2: 今日允许情绪标记
       sCfg:sCfg,                           // v7.6.2: S模式设置（含禁用词，换设备不再无提示消失）
       greeting:greetingSettings,
+      imgSlim:imgSlimOn,
+      vacation:{on:vacationOn},
       ...(includeKeys?{tavilyKey:$('tavilyKey').value,ghKey:$('ghKey')?.value||'',bmapKey:$('bmapKey')?.value||'',amapKey:$('amapKey')?.value||'',amapSec:$('amapSec')?.value||''}:{})
     },
     ...(includeKeys?{apiKey:$('apiKey').value}:{}),
-    memory:memV2,
+    memory:readMemoryForm(),
+    drafts:loadDrafts(),
     memoryHistory:loadMemHistory(), // v7.1.1: 最近版本历史一起进全量备份
     anniversaries:anniversaries,
     archive:archive,
@@ -4940,18 +4981,22 @@ function makeThumbAsync(dataUrl){
   return new Promise(resolve=>makeThumb(dataUrl,t=>resolve(t||null)));
 }
 function handleF(inp){
+  const owner=curId,batch=atts;
+  const live=()=>owner===curId&&batch===atts&&!loading&&!importBusy;
   Array.from(inp.files).forEach(f=>{const r=new FileReader();const ft=getFileType(f);
+    r.onerror=()=>{if(live())rdToast('附件读取失败，请重新选择🍑')};
     if(ft==='image'){
       r.onload=async e=>{
         let imgData=e.target.result;
         if(imgSlimOn)imgData=await compressImageDataUrl(imgData,1280,0.82);
+        if(!live())return;
         const att={type:'image',name:f.name,data:imgData};
         atts.push(att);renderAtt();
         makeThumb(att.data,t=>{if(t&&!att.imageCleared)att.thumb=t});
       };
       r.readAsDataURL(f);
     }
-    else if(ft==='text'){r.onload=e=>{atts.push({type:'text',name:f.name,data:e.target.result});renderAtt()};r.readAsText(f)}
+    else if(ft==='text'){r.onload=e=>{if(!live())return;atts.push({type:'text',name:f.name,data:e.target.result});renderAtt()};r.readAsText(f)}
     else if(ft==='pdf'){
       // v6.9: PDF支持 — base64后体积膨胀约1/3，限制10MB避免请求过大
       if(f.size>10*1024*1024){
@@ -4959,7 +5004,7 @@ function handleF(inp){
         const toast=$('copyToast');toast.textContent='⚠️ PDF超过10MB，暂不支持发送🍑';toast.classList.add('show');
         setTimeout(()=>{toast.classList.remove('show');toast.textContent='已复制到剪贴板 🍑'},2500);
       }else{
-        r.onload=e=>{atts.push({type:'pdf',name:f.name,data:e.target.result});renderAtt()};r.readAsDataURL(f);
+        r.onload=e=>{if(!live())return;atts.push({type:'pdf',name:f.name,data:e.target.result});renderAtt()};r.readAsDataURL(f);
       }
     }
     else{atts.push({type:'unsupported',name:f.name});renderAtt()}
@@ -4969,7 +5014,7 @@ function renderAtt(){
   const el=$('attP');if(!el)return;
   el.innerHTML='';
   const hasImg=atts.some(a=>a.type==='image');
-  atts.forEach((a,i)=>{const d=document.createElement('div');d.className='att-item';if(a.type==='image')d.innerHTML=`<img src="${a.data}"><button class="att-rm" onclick="rmAtt(${i})">✕</button>`;else if(a.type==='unsupported')d.innerHTML=`<div class="ftag" style="color:#E88B8B">⚠️ ${esc(a.name)}</div><button class="att-rm" onclick="rmAtt(${i})">✕</button>`;else if(a.type==='pdf')d.innerHTML=`<div class="ftag">📕 ${esc(a.name)}</div><button class="att-rm" onclick="rmAtt(${i})">✕</button>`;else d.innerHTML=`<div class="ftag">📄 ${esc(a.name)}</div><button class="att-rm" onclick="rmAtt(${i})">✕</button>`;el.appendChild(d)});
+  atts.forEach((a,i)=>{const d=document.createElement('div');d.className='att-item';if(a.type==='image')d.innerHTML=`<img src="${esc(a.data)}"><button class="att-rm" onclick="rmAtt(${i})">✕</button>`;else if(a.type==='unsupported')d.innerHTML=`<div class="ftag" style="color:#E88B8B">⚠️ ${esc(a.name)}</div><button class="att-rm" onclick="rmAtt(${i})">✕</button>`;else if(a.type==='pdf')d.innerHTML=`<div class="ftag">📕 ${esc(a.name)}</div><button class="att-rm" onclick="rmAtt(${i})">✕</button>`;else d.innerHTML=`<div class="ftag">📄 ${esc(a.name)}</div><button class="att-rm" onclick="rmAtt(${i})">✕</button>`;el.appendChild(d)});
   if(hasImg){
     const pill=document.createElement('button');
     pill.type='button';
@@ -5206,7 +5251,7 @@ function updateStreamBubble(content,thinking){
 }
 
 async function send(){
-  if(imageCleanupBusy)return;
+  if(imageCleanupBusy||importBusy||!appReady)return;
   // v7.6.1: 安全暗号最高优先级 —— 排在度假/loading所有闸门之前。
   // 「坏桃核」由前端直接吞掉：不存入对话、不发给模型、不发起API请求，立即停止生成并退出模式。
   if(typeof sMode!=='undefined'&&sMode.active&&$('cInp').value.includes('坏桃核')){
@@ -5219,6 +5264,7 @@ async function send(){
   if(!$('apiKey').value.trim()){alert('请先在设置中填写 API Key，再发送消息；旧记录可以继续查看🍑');return}
   const text=$('cInp').value.trim();if((!text&&!atts.length)||loading)return;
   const c=curConv();if(!c)return;
+  if(!(c.model||gModel)){rdToast('请先选择模型，输入内容已保留🍑');return}
   // v7.6: 情绪系统扫描 —— 啾咪安抚 / 关键词触发 / 随机彩蛋 / S主桃暗号（坏桃核会在此立即结束模式）
   try{emoScanOutgoing(text)}catch(e){}
   let va=atts.filter(a=>a.type!=='unsupported');
@@ -5306,7 +5352,7 @@ async function send(){
     }
   }
   showStopBtn();
-  await callApi(c,searchContext);loading=false;hideStopBtn();render();$('cInp').focus();
+  try{await callApi(c,searchContext)}finally{loading=false;hideStopBtn();render();$('cInp').focus()}
   // v6.0: Check if rolling summary needed + conv length warning
   checkNeedSummary(c);checkConvLength(c);
   // v6.2: Update storage indicator
@@ -5328,7 +5374,8 @@ async function callApi(c,searchContext){
   if(vaultUser&&searchContext){
     try{vaultUser.vaultReceipt=tryAutoVaultFromSearch(c,searchContext)}catch(e){vaultUser.vaultReceipt={status:'failed',detail:'自动收录异常，未确认保存'}}
   }
-  abortCtrl=new AbortController();
+  const requestCtrl=new AbortController();abortCtrl=requestCtrl;
+  let streamMsg=null,thinking='';
   try{
     // v5.9: cache flag passed to buildApi for explicit breakpoint
     const cOn=c.cacheOn!=null?c.cacheOn:cacheSettings.on;
@@ -5362,24 +5409,25 @@ async function callApi(c,searchContext){
       method:'POST',
       headers:{'Authorization':'Bearer '+$('apiKey').value.trim(),'Content-Type':'application/json','HTTP-Referer':location.href},
       body:reqBodyStr,
-      signal:abortCtrl.signal
+      signal:requestCtrl.signal
     });
     if(!r.ok)throw await makeHttpError(r,m.id);
 
     // Add placeholder assistant message and render it
     const msg={role:'assistant',content:'',model:m.name,mid:m.id,ts:Date.now()};
-    c.messages.push(msg);
+    streamMsg=msg;c.messages.push(msg);
     render(); // Shows empty bubble with loading dots
 
     // ===== STREAMING =====
     const reader=r.body.getReader();
     const decoder=new TextDecoder();
-    let buffer='',thinking='',usage=null,finishReason='',streamErr='';
+    let buffer='',usage=null,finishReason='',streamErr='',sawDone=false;
     function consumeLine(line){
       const trimmed=line.trim();
       if(!trimmed.startsWith('data:'))return;
       const data=trimmed.slice(5).trim();
-      if(!data||data==='[DONE]')return;
+      if(data==='[DONE]'){sawDone=true;return}
+      if(!data)return;
       let parsed;try{parsed=JSON.parse(data)}catch(e){return}
       if(!parsed||typeof parsed!=='object')return;
       const error=parsed.error||parsed.choices?.[0]?.error;
@@ -5415,6 +5463,11 @@ async function callApi(c,searchContext){
     buffer+=decoder.decode();
     for(const line of buffer.split('\n'))consumeLine(line); // EOF也处理没有换行的最后一帧
 
+    if(requestCtrl.signal.aborted)throw new DOMException('已停止','AbortError');
+    if(!finishReason&&!sawDone&&!streamErr)streamErr='连接提前结束，未收到完成标记';
+    if(!msg.content&&!streamErr)streamErr='没有收到回复正文';
+    const completed=!!msg.content&&!streamErr&&finishReason!=='error'&&finishReason!=='length';
+    if(!completed)msg.incomplete=true;
     // ===== FINALIZE =====
     // v7.6.2: 流式中断不再伪装成正常完成 —— 保留半截内容并明确标注，如实告知
     if(streamErr||finishReason==='error'){
@@ -5426,8 +5479,8 @@ async function callApi(c,searchContext){
     }else if(finishReason==='length'){
       msg.content=(msg.content||'')+'\n\n✂️ [已达max_tokens长度上限，回复被截断 —— 可在设置调高上限或发送"继续"]';
     }
-    if(!streamErr&&finishReason&&finishReason!=='error'&&msg.content&&!abortCtrl?.signal.aborted){
-      await slimSentImages(c,imageSnapshot,abortCtrl?.signal);
+    if(!streamErr&&finishReason&&finishReason!=='error'&&msg.content&&!requestCtrl.signal.aborted){
+      await slimSentImages(c,imageSnapshot,requestCtrl.signal);
     }
     if(!msg.content)msg.content='（没有收到回复…）';
     if(thinking)msg.thinking=thinking;
@@ -5462,18 +5515,18 @@ async function callApi(c,searchContext){
 
     // Detect memory proposals
     // v6.8: 隐私小屋不处理记忆提议
-    const memProps=c.private?[]:parseMemProposal(msg.content);
+    const memProps=c.private||!completed?[]:parseMemProposal(msg.content);
     msg.content=stripMemProposals(msg.content);
     // v7.7.16: 解析并隐藏阅读进度提议标签（隐私小屋同样不弹出写入提议）
-    const rdProps=(!c.private&&typeof parseReadingProposal==='function')?parseReadingProposal(msg.content):[];
-    const stProps=(!c.private&&typeof parseStatusProposals==='function')?parseStatusProposals(msg.content):[];
+    const rdProps=(completed&&!c.private&&typeof parseReadingProposal==='function')?parseReadingProposal(msg.content):[];
+    const stProps=(completed&&!c.private&&typeof parseStatusProposals==='function')?parseStatusProposals(msg.content):[];
     if(typeof stripStatusProposals==='function')msg.content=stripStatusProposals(msg.content);
     if(typeof stripReadingProposals==='function')msg.content=stripReadingProposals(msg.content);
     if(lastTrail){msg.trail=lastTrail;lastTrail=null} // v7.3: 轨迹随消息落库
     c.updatedAt=Date.now();saveConv(c);
     // v6.3: 记忆待审队列 — 多条提议逐条显示，不只第一条
     if(memProps.length){
-      pendingMemQueue=pendingMemQueue.concat(memProps.map(p=>({tags:p.tags,content:p.content})));
+      pendingMemQueue=pendingMemQueue.concat(memProps.map(p=>({tags:p.tags,content:p.content,category:p.category})));
     }
     if(rdProps.length&&typeof enqueueReadingProposals==='function'){
       enqueueReadingProposals(rdProps);
@@ -5488,7 +5541,9 @@ async function callApi(c,searchContext){
     }else if(stProps.length&&typeof showNextStatusProp==='function'){
       setTimeout(()=>showNextStatusProp(),400);
     }
+    return completed;
   }catch(e){
+    if(streamMsg){streamMsg.incomplete=true;if(thinking)streamMsg.thinking=thinking}
     if(e.name==='AbortError'||e.isVacation){
       // 停止按钮或度假开关中止：保留已有内容，安静收尾，不写lastErr
       const isVac=e.isVacation||vacationOn; // v7.4.3
@@ -5505,9 +5560,11 @@ async function callApi(c,searchContext){
       if(lastMsg&&lastMsg.role==='assistant'&&!lastMsg.content)c.messages.pop();
       lastDiag=e.diagnostic||makeDiagnostic('请求或读取响应失败',m.id,null,{message:e.message||'连接出了问题'});
       lastErr=redactDiagnostic(e.message||'连接出了问题');
+      if(streamMsg?.content)streamMsg.content+='\n\n⚠️ [生成中断：连接或响应读取失败] 可点🔄重新生成';
       c.updatedAt=Date.now();saveConv(c); // v7.1.1 fix: 报错时也保存（用户消息+可能的部分回复），刷新不再丢话
     }
-  }finally{abortCtrl=null}
+    return false;
+  }finally{if(abortCtrl===requestCtrl)abortCtrl=null}
 }
 
 // ========== MSG ACTIONS ==========
@@ -5522,7 +5579,7 @@ function openEdit(i){
     msg.atts.forEach((a,ai)=>{
       const wrap=document.createElement('div');wrap.className='edit-att';
       if(a.type==='image'&&a.data&&a.data!=='[📷 已发送]'){
-        wrap.innerHTML=`<img src="${a.data}"><button class="att-del" onclick="delEditAtt(${ai})">✕</button>`;
+        wrap.innerHTML=`<img src="${esc(a.data)}"><button class="att-del" onclick="delEditAtt(${ai})">✕</button>`;
       }else{
         wrap.innerHTML=`<span class="att-label">${esc(a.name||'文件')}</span><button class="att-del" onclick="delEditAtt(${ai})">✕</button>`;
       }
@@ -5545,7 +5602,8 @@ function closeEdit(){$('editOv').classList.remove('active');editIdx=-1}
 async function saveEdit(){
   // v7.4.2: 度假闸门必须在任何改写之前 —— 否则消息已被截断后callApi才被拒，白白丢失后续对话
   if(vacationOn){vacationToast('🏖️ 屁屁正在喝苹果汁～编辑重发等度假结束再来吧🍑🧃✨');return}
-  if(editIdx<0||loading)return;const c=curConv();if(!c)return;
+  if(editIdx<0||genBusy())return;const c=curConv();if(!c)return;
+  if(!$('apiKey').value.trim()||!(c.model||gModel)){rdToast('请先填写 API Key 并选择模型，原消息未改动🍑');return}
   const t=$('editTA').value.trim();if(!t){closeEdit();return}
   // v7.6.1: 编辑重发也要过暗号与情绪扫描（此前完全绕过）
   if(typeof sMode!=='undefined'&&sMode.active&&t.includes('坏桃核')){stopGen();sEnd('pit');closeEdit();return}
@@ -5897,6 +5955,9 @@ function buildFullImportWrites(d){
   const writes=new Map(),put=(key,val)=>writes.set(key,JSON.stringify(val));
   const obj=(v,label)=>{if(!v||typeof v!=='object'||Array.isArray(v))throw Error(label+'格式无效');return v};
   const list=(v,label)=>{if(!Array.isArray(v)||v.some(x=>!x||typeof x!=='object'))throw Error(label+'格式无效');return v};
+  const fields=(o,keys,label)=>{for(const k of keys)if(o[k]!=null&&typeof o[k]!=='string')throw Error(label+'：'+k+' 应为文字')};
+  const stringList=(v,label)=>{if(v!=null&&(!Array.isArray(v)||v.some(x=>typeof x!=='string')))throw Error(label+'应为文字列表')};
+  const topics=rows=>{const ids=new Set();for(const t of list(rows,'主题记忆')){if(typeof t.id!=='string'||!t.id||ids.has(t.id))throw Error('主题记忆 ID 无效或重复');ids.add(t.id);stringList(t.tags,'记忆标签');fields(t,['content','category','tier'],'主题记忆')}};
   const g=d.global===undefined?{}:obj(d.global,'设置');
   const settings={k:$('apiKey').value,tk:$('tavilyKey').value,ghk:$('ghKey')?.value||'',bmk:$('bmapKey')?.value||'',amk:$('amapKey')?.value||'',ams:$('amapSec')?.value||'',sp:$('sys').value,m:gModel,p:gParams};
   if('apiKey' in d)settings.k=d.apiKey;
@@ -5911,12 +5972,15 @@ function buildFullImportWrites(d){
   for(const k of ['k','tk','ghk','bmk','amk','ams','sp']){if(settings[k]==null)settings[k]='';if(typeof settings[k]!=='string')throw Error('设置文本格式无效')}
   put('ps3_g',settings);
   for(const [from,key] of Object.entries({cache:'ps3_cache',recentMem:'ps3_recentMem',sumModel:'ps3_sumModel',folderPins:'ps3_folderPins',collapsedFolders:'ps3_foldersCollapsed',greeting:'ps3_greeting'}))if(from in g)put(key,obj(g[from],from));
+  if('imgSlim' in g){if(typeof g.imgSlim!=='boolean')throw Error('图片设置格式无效');writes.set('ps3_imgSlim',g.imgSlim?'1':'0')}
+  if('vacation' in g){if(typeof g.vacation?.on!=='boolean')throw Error('度假设置格式无效');put('ps3_vacation',{on:g.vacation.on})}
+  if('drafts' in d){const drafts=obj(d.drafts,'草稿');if(Object.values(drafts).some(x=>typeof x!=='string'))throw Error('草稿格式无效');put('ps3_drafts',drafts)}
   if('folders' in g){if(!Array.isArray(g.folders)||g.folders.some(x=>typeof x!=='string'))throw Error('文件夹格式无效');put('ps3_folders',g.folders)}
   if('mood' in g)put('ps3_mood',{...moodCfg,...obj(g.mood,'情绪设置')});
   if('sCfg' in g)put('ps3_scfg',{...sCfg,...obj(g.sCfg,'模式设置')});
   if('moodAllowDay' in g)writes.set('ps3_moodday',g.moodAllowDay?String(g.moodAllowDay):null);
   if('memory' in d){
-    const m=obj(d.memory,'记忆');list(m.topics,'主题记忆');
+    const m=obj(d.memory,'记忆');topics(m.topics);
     if(typeof m.core!=='string')throw Error('核心记忆格式无效');
     put('ps3_mem2',m);
   }
@@ -5924,6 +5988,7 @@ function buildFullImportWrites(d){
     const hist='memoryHistory' in d?list(d.memoryHistory,'记忆历史').slice():loadMemHistory();
     // Keep the current version as the first recovery point when overwriting memory.
     if('memory' in d&&(memV2.core||(memV2.topics||[]).length))hist.unshift({ts:Date.now(),reason:'导入覆盖前',core:memV2.core||'',topics:memV2.topics||[]});
+    for(const entry of hist){fields(entry,['core','reason'],'记忆历史');topics(entry.topics||[])}
     put(MEM_HIST_KEY,hist.slice(0,MEM_HIST_MAX));
   }
   if('anniversaries' in d)put('ps3_anni',list(d.anniversaries,'纪念日'));
@@ -5943,11 +6008,13 @@ function buildFullImportWrites(d){
   if('archive' in d){
     const a={books:[],films:[],games:[],bears:[],travel:[],collectibles:[],bookmarks:[],...obj(d.archive,'档案馆')};
     for(const k of ['books','films','games','bears','travel','collectibles','bookmarks'])list(a[k],'档案馆 '+k);
+    for(const k of ['books','films','games','bears','travel','collectibles','bookmarks'])for(const item of a[k]){fields(item,['title','author','note','versions','progress','status'],'档案');stringList(item.aliases,'档案别名');stringList(item.shelves,'书架分类');if(item.chooser!=null&&typeof item.chooser!=='string')stringList(item.chooser,'挑选者')}
     put('ps3_archive',a);
   }
   if('reading' in d){
     const books=list(Array.isArray(d.reading)?d.reading:d.reading?.books,'阅读记录').map(normalizeReadingBook);
     if(books.some(b=>!b))throw Error('阅读记录缺少标题');
+    if(new Set(books.map(b=>b.id)).size!==books.length)throw Error('阅读记录 ID 重复');
     put(READING_KEY,{v:1,books});
   }
   for(const [field,key] of [['stories',STORY_KEY],['media',MEDIA_KEY]])if(field in d){
@@ -5956,6 +6023,7 @@ function buildFullImportWrites(d){
     for(const item of store.items){
       if(typeof item.id!=='string'||!item.id||ids.has(item.id)||typeof item.title!=='string')throw Error(field+'条目缺少标题或 ID 重复');
       ids.add(item.id);
+      fields(item,['content','note','progress','creator','date','dateLabel','status','kind'],'书架');stringList(item.aliases,'作品别名');
       if(item.plotVault&&typeof item.plotVault.text!=='string')throw Error('暗盒正文格式无效');
     }
     put(key,field==='stories'?{v:1,baseNum:Number(store.baseNum)||0,items:store.items}:{v:1,items:store.items});
@@ -6035,7 +6103,7 @@ function importC(inp){
 }
 
 // ========== RENDER ==========
-function esc(s){const d=document.createElement('div');d.textContent=s;return d.innerHTML}
+function esc(s){const d=document.createElement('div');d.textContent=s;return d.innerHTML.replace(/"/g,'&quot;').replace(/'/g,'&#39;')}
 // v7.6.3b: 评分统一钳制0-5 —— 导入的负数/超大值不会让repeat()抛Invalid count或撑爆页面
 function safeRating(r){return'🍑'.repeat(Math.max(0,Math.min(5,parseInt(r)||0)))}
 // Only the immediately preceding search turn supplies numbered citations.
@@ -6165,10 +6233,10 @@ function render(){
         if(a.type==='image'){
           // v6.5: 已清理的图片显示标签而不是img — v6.9: 有缩略图就显示缩略图，回忆不断片
           if(!a.data||a.data==='[📷 已发送]'){
-            if(a.thumb)img+=`<img class="msg-img msg-thumb" src="${a.thumb}"><div class="msg-meta" style="color:var(--soft)">📷 ${esc(a.name||'图片')}（缩略图 · 原图已清理）</div>`;
+            if(a.thumb)img+=`<img class="msg-img msg-thumb" src="${esc(a.thumb)}"><div class="msg-meta" style="color:var(--soft)">📷 ${esc(a.name||'图片')}（缩略图 · 原图已清理）</div>`;
             else img+=`<div class="msg-meta" style="color:var(--soft)">📷 ${esc(a.name||'图片')}（已清理）</div>`;
           }
-          else img+=`<img class="msg-img" src="${a.data}">`;
+          else img+=`<img class="msg-img" src="${esc(a.data)}">`;
         }else if(a.type==='pdf'){
           // v6.9: PDF显示
           const cleaned=!a.data||a.data==='[📕 已发送]'||a.data==='[📕 已清理]';
@@ -6257,7 +6325,7 @@ let arcTab='tree',arcEditIdx=-1,arcFormType='books';
 let arcCalMonth=new Date().getMonth(),arcCalYear=new Date().getFullYear();
 let arcFormStatus='want',arcFormRating=0,arcFormChooser=[];
 
-function saveArchive(){try{const raw=JSON.stringify(archive);localStorage.setItem('ps3_archive',raw);if(localStorage.getItem('ps3_archive')!==raw)throw Error('verify failed');return true}catch(e){alert('⚠️ 档案馆保存失败（本地存储可能已满，建议先导出全量备份）🍑');return false}}
+function saveArchive(){try{const raw=JSON.stringify(archive);localStorage.setItem('ps3_archive',raw);if(localStorage.getItem('ps3_archive')!==raw)throw Error('verify failed');return true}catch(e){try{archive=JSON.parse(localStorage.getItem('ps3_archive')||'null')||{books:[],films:[],games:[],bears:[],travel:[],collectibles:[],bookmarks:[]}}catch(_){}alert('⚠️ 档案馆保存失败（本地存储可能已满，建议先导出全量备份）🍑');return false}}
 function loadArchive(){try{const r=localStorage.getItem('ps3_archive');if(r){archive={books:[],films:[],games:[],bears:[],travel:[],collectibles:[],bookmarks:[],...JSON.parse(r)}}}catch(e){}}
 
 function openArchive(){loadArchive();$('arcPage').classList.add('active');arcRender()}
@@ -6598,7 +6666,7 @@ function saveArcForm(){
   }else{
     archive[type].push(item);
   }
-  saveArchive();closeArcForm();arcRender();
+  if(!saveArchive())return;closeArcForm();arcRender();
   const toast=$('copyToast');toast.textContent='💾 记录已保存🍑';toast.classList.add('show');
   setTimeout(()=>{toast.classList.remove('show');toast.textContent='已复制到剪贴板 🍑'},1500);
 }
@@ -6897,7 +6965,7 @@ function runGlobalSearch(){
     const roleIcon=r.role==='user'?'🌙':'🍑';
     // Highlight match in snippet
     const highlighted=esc(r.snippet).replace(new RegExp(esc(q).replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'gi'),m=>'<mark>'+m+'</mark>');
-    h+=`<div class="gsr-item" onclick="jumpToSearchResult('${r.convId}',${r.msgIdx})">
+    h+=`<div class="gsr-item" onclick="jumpToSearchResult('${jsq(r.convId)}',${r.msgIdx})">
       <div class="gsr-title">${esc(r.convTitle)}</div>
       <div class="gsr-snippet">${roleIcon} ${highlighted}</div>
       <div class="gsr-meta">${timeStr}</div>
@@ -7112,7 +7180,7 @@ function restoreMemVersion(i){
   const curCore=($('memCore')?$('memCore').value:(memV2.core||''));
   const emptyCore=v.core!=null&&!String(v.core).trim()&&curCore.trim();
   if(!confirm('恢复到 '+fmtTime(v.ts)+'（'+(v.reason||'手动')+'）的'+(v.topics||[]).length+'条主题记忆'+(v.core&&v.core.trim()?'和核心记忆':'')+'？\n'+(emptyCore?'⚠️ 注意：该版本的核心记忆为空，恢复后当前核心记忆会被清空。\n':'')+'当前记忆会先自动存入版本历史，随时可以再切回来。'))return;
-  saveMemV2(); // 收DOM未保存编辑
+  if(!saveMemV2())return; // 收DOM未保存编辑失败时不继续恢复
   if(!pushMemVersion('恢复前自动保存'))return;
   // v7.6.2: 先写盘校验、成功才改内存 —— 失败时内存/界面一字不动，刷新前后完全一致，绝不假成功
   const cand={core:(v.core!=null?v.core:memV2.core),topics:v.topics||[]};
@@ -8517,6 +8585,7 @@ function enqueueReadingProposals(list){
   pendingReadingQueue=pendingReadingQueue.concat(list);
 }
 function showNextReadingProp(){
+  if(pendingReadingProp)return;
   // 排队：避免与记忆提议条重叠
   if($('memProposal')&&$('memProposal').style.display==='block')return;
   if(!pendingReadingQueue.length){if($('readingProposal'))$('readingProposal').style.display='none';pendingReadingProp=null;if(typeof showNextStatusProp==='function')showNextStatusProp();return}
@@ -8629,14 +8698,14 @@ function renderReading(){
     const updDate=b.dateLabel?b.dateLabel:('更新于 '+new Date(b.updatedAt||b.addedAt).toLocaleDateString('zh-CN'));
     const noteHtml=b.note?`<div class="arc-card-note">${esc(b.note)}</div>`:'';
     const quickBtns=[];
-    if(b.status==='reading'&&!b.isFocus)quickBtns.push(`<button class="rd-qbtn" onclick="rdSetFocus('${esc(b.id)}')">⭐ 设为焦点</button>`);
-    if(b.status==='reading'||b.status==='paused')quickBtns.push(`<button class="rd-qbtn" onclick="rdQuickProgress('${esc(b.id)}')">📝 更新进度</button>`);
-    if(b.status==='reading')quickBtns.push(`<button class="rd-qbtn" onclick="rdQuickPause('${esc(b.id)}')">⏸️ 搁置</button>`);
-    if(b.status==='reading'||b.status==='paused')quickBtns.push(`<button class="rd-qbtn" onclick="rdQuickFinish('${esc(b.id)}')">✅ 标为读完</button>`);
-    if(b.status==='paused'||b.status==='want'||b.status==='done')quickBtns.push(`<button class="rd-qbtn" onclick="rdQuickResume('${esc(b.id)}')">📖 设为在读</button>`);
-    if(b.status==='done')quickBtns.push(`<button class="rd-qbtn" onclick="rdCopyToArchive('${esc(b.id)}')">📦 归档到档案馆</button>`);
+    if(b.status==='reading'&&!b.isFocus)quickBtns.push(`<button class="rd-qbtn" onclick="rdSetFocus('${jsq(b.id)}')">⭐ 设为焦点</button>`);
+    if(b.status==='reading'||b.status==='paused')quickBtns.push(`<button class="rd-qbtn" onclick="rdQuickProgress('${jsq(b.id)}')">📝 更新进度</button>`);
+    if(b.status==='reading')quickBtns.push(`<button class="rd-qbtn" onclick="rdQuickPause('${jsq(b.id)}')">⏸️ 搁置</button>`);
+    if(b.status==='reading'||b.status==='paused')quickBtns.push(`<button class="rd-qbtn" onclick="rdQuickFinish('${jsq(b.id)}')">✅ 标为读完</button>`);
+    if(b.status==='paused'||b.status==='want'||b.status==='done')quickBtns.push(`<button class="rd-qbtn" onclick="rdQuickResume('${jsq(b.id)}')">📖 设为在读</button>`);
+    if(b.status==='done')quickBtns.push(`<button class="rd-qbtn" onclick="rdCopyToArchive('${jsq(b.id)}')">📦 归档到档案馆</button>`);
     h+=`<div class="arc-card">
-      <div class="arc-card-acts"><button onclick="openReadingForm('${esc(b.id)}')" title="编辑">✏️</button><button onclick="rdDelete('${esc(b.id)}')" title="删除">🗑️</button></div>
+      <div class="arc-card-acts"><button onclick="openReadingForm('${jsq(b.id)}')" title="编辑">✏️</button><button onclick="rdDelete('${jsq(b.id)}')" title="删除">🗑️</button></div>
       <div class="arc-card-title">${esc(b.title)}${focusTag}${recentTag}</div>
       <div class="arc-card-sub">${b.author?esc(b.author):''}</div>
       <div class="arc-card-meta"><span class="arc-card-badge ${sm.badge}">${sm.icon} ${sm.label}</span>${progHtml}<span>${esc(updDate)}</span></div>
@@ -9452,7 +9521,7 @@ function navRemainingStats(){
 // ---------- GraphHopper + OpenStreetMap 免费地标引擎 ----------
 async function fetchWithTimeout(url,opts={},ms=12000){
   const ctrl=new AbortController();const t=setTimeout(()=>ctrl.abort(),ms);
-  try{return await fetch(url,{...opts,signal:ctrl.signal})}finally{clearTimeout(t)}
+  try{return await apiFetch(url,{...opts,signal:ctrl.signal})}finally{clearTimeout(t)}
 }
 async function ghGeocode(query,ghk,biasPoint=null){
   const u=new URL('https://graphhopper.com/api/1/geocode');
@@ -9747,10 +9816,10 @@ async function calcNavRoute(pickedOrigin=null,pickedDest=null){
     else throw Error('未配置可用的导航引擎 Key');
     if(stale())return;
     navState=result;
-    saveNavState();
+    const saved=saveNavState();
     updateTravelUI();
     updateNavUI();
-    rdToast('🧭 路线已算好并保存到本地🍑');
+    rdToast(saved?'🧭 路线已算好并保存到本地🍑':'⚠️ 路线已算好，但未保存；关闭页面前请保留路线🍑');
   }catch(e){
     if(!stale())alert('⚠️ '+e.message);
   }finally{
@@ -10085,7 +10154,7 @@ function runGlobalSearch(){
     const timeStr=r.ts?fmtTime(r.ts):'';
     const roleIcon=r.role==='user'?'🌙':'🍑';
     const starTag=r.bookmarked?' ⭐':'';
-    h+=`<div class="gsr-item" onclick="jumpToSearchResult('${r.convId}',${r.msgIdx})">
+    h+=`<div class="gsr-item" onclick="jumpToSearchResult('${jsq(r.convId)}',${r.msgIdx})">
       <div class="gsr-title">${esc(r.convTitle)}${starTag}</div>
       <div class="gsr-snippet">${roleIcon} ${v791Highlight(r.snippet,terms)}</div>
       <div class="gsr-meta">${timeStr}</div>
@@ -10158,9 +10227,9 @@ function renderQuotesWall(){
       </div>
       <div class="quote-body clamped" onclick="this.classList.toggle('clamped')">${v791Highlight(it.content,terms)}</div>
       <div class="quote-acts">
-        <button onclick="jumpToQuote('${it.convId}',${it.msgIdx})">↗ 跳回原对话</button>
-        <button onclick="copyQuoteText('${it.convId}',${it.msgIdx})">📋 复制</button>
-        <button onclick="unstarQuote('${it.convId}',${it.msgIdx})">✕ 取消收藏</button>
+        <button onclick="jumpToQuote('${jsq(it.convId)}',${it.msgIdx})">↗ 跳回原对话</button>
+        <button onclick="copyQuoteText('${jsq(it.convId)}',${it.msgIdx})">📋 复制</button>
+        <button onclick="unstarQuote('${jsq(it.convId)}',${it.msgIdx})">✕ 取消收藏</button>
       </div>
     </div>`;
   });
@@ -10318,7 +10387,7 @@ function renderStoryShelf(){
   }
   let h='';
   items.forEach(s=>{
-    h+=`<div class="story-card" onclick="openStoryReader('${s.id}')">
+    h+=`<div class="story-card" onclick="openStoryReader('${jsq(s.id)}')">
       <div class="story-card-head">
         <div class="story-card-title"><span class="story-num-badge">#${s.num||'?'}</span>${v791Highlight(s.title||'未命名故事',terms)}</div>
         <span style="font-size:12px;color:var(--soft)">${s.fav?'⭐ ':''}${esc(s.date||'')}</span>
@@ -10568,9 +10637,9 @@ function mdSetKindFilter(kind,btn){
 function renderVaultBadgeHtml(domain,id,vault){
   if(vault&&vault.text&&vault.text.trim()){
     const len=vault.text.trim().length;
-    return `<button type="button" class="vault-badge" onclick="event.stopPropagation();openVaultView('${domain}','${id}')">🔒 屁屁已存剧情资料（${len}字 · 防剧透已隐藏）</button>`;
+    return `<button type="button" class="vault-badge" onclick="event.stopPropagation();openVaultView('${domain}','${jsq(id)}')">🔒 屁屁已存剧情资料（${len}字 · 防剧透已隐藏）</button>`;
   }
-  return `<button type="button" class="vault-badge empty" onclick="event.stopPropagation();openVaultView('${domain}','${id}')">🔒 存入剧情暗盒（仅屁屁可见）</button>`;
+  return `<button type="button" class="vault-badge empty" onclick="event.stopPropagation();openVaultView('${domain}','${jsq(id)}')">🔒 存入剧情暗盒（仅屁屁可见）</button>`;
 }
 function renderMediaPage(){
   const body=$('mediaBody');if(!body)return;
@@ -10603,7 +10672,7 @@ function renderMediaPage(){
     const noteHtml=it.note?`<div class="arc-card-note" style="white-space:pre-wrap">${esc(it.note)}</div>`:'';
     const vaultBtn=renderVaultBadgeHtml('media',it.id,it.plotVault);
     h+=`<div class="arc-card">
-      <div class="arc-card-acts"><button onclick="openMediaForm('${it.id}')">✏️</button><button onclick="deleteMediaItem('${it.id}')">🗑️</button></div>
+      <div class="arc-card-acts"><button onclick="openMediaForm('${jsq(it.id)}')">✏️</button><button onclick="deleteMediaItem('${jsq(it.id)}')">🗑️</button></div>
       <div class="arc-card-title">${kindPill}${esc(it.title)}</div>
       <div style="font-size:11.5px;color:var(--soft);margin:4px 0;display:flex;flex-wrap:wrap;gap:6px;align-items:center">
         <span class="arc-card-badge arc-badge-${it.status==='done'?'done':(it.status==='watching'?'reading':'want')}">${sm.icon} ${sm.label}</span>
@@ -11208,7 +11277,7 @@ async function condenseVaultInBackground(domain,itemId,title,rawClean){
     const j=await resp.json();
     if(ctrl.signal.aborted||vacationOn||importBusy||epoch!==vaultEpoch)return;
     const out=j?.choices?.[0]?.message?.content;
-    if(typeof out!=='string'||out.trim().length<120)return;
+    if(typeof out!=='string'||out.trim().length<120||j?.choices?.[0]?.finish_reason==='length')return;
     const target=getVaultTarget(domain,itemId);
     if(!target||JSON.stringify(target.plotVault)!==snapshot)return;
     target.plotVault={...target.plotVault,text:out.trim().slice(0,VAULT_MAX_STORE_CHARS),source:'auto_condensed',updatedAt:Date.now(),revision:uid()};
@@ -11355,8 +11424,8 @@ function renderStatusBoard(){
       : `始于 ${it.startDate||'今天'}（第 ${days} 天）${it.endDate?' · 预计至 '+it.endDate:''}`;
     const noteHtml=it.note?`<div class="arc-card-note" style="white-space:pre-wrap">${esc(it.note)}</div>`:'';
     const actions=it.status==='done'
-      ? `<div class="quote-acts"><button onclick="reopenStatusItem('${it.id}')">↩️ 恢复进行中</button><button onclick="deleteStatusItem('${it.id}')">🗑️ 立即删除</button></div>`
-      : `<div class="quote-acts"><button onclick="finishStatusItem('${it.id}')">✅ 好了 / 结束了</button><button onclick="openStatusForm('${it.id}')">✏️ 更新进展</button><button onclick="deleteStatusItem('${it.id}')">🗑️ 删除</button></div>`;
+      ? `<div class="quote-acts"><button onclick="reopenStatusItem('${jsq(it.id)}')">↩️ 恢复进行中</button><button onclick="deleteStatusItem('${jsq(it.id)}')">🗑️ 立即删除</button></div>`
+      : `<div class="quote-acts"><button onclick="finishStatusItem('${jsq(it.id)}')">✅ 好了 / 结束了</button><button onclick="openStatusForm('${jsq(it.id)}')">✏️ 更新进展</button><button onclick="deleteStatusItem('${jsq(it.id)}')">🗑️ 删除</button></div>`;
     h+=`<div class="arc-card">
       ${kindTag}
       <div class="arc-card-title">${esc(it.title)}</div>
@@ -11491,6 +11560,7 @@ function enqueueStatusProposals(list){
   pendingStatusQueue.push(...list);
 }
 function showNextStatusProp(){
+  if(currentStatusProp)return;
   if(($('memProposal')&&$('memProposal').style.display==='block')||($('readingProposal')&&$('readingProposal').style.display==='block'))return;
   const bar=$('statusPropBar');if(!bar)return;
   if(!pendingStatusQueue.length){currentStatusProp=null;bar.style.display='none';return}
@@ -11498,7 +11568,7 @@ function showNextStatusProp(){
   loadStatusBoard();
   if(currentStatusProp.action==='finish_hint'){
     const hit=(statusStore.items||[]).find(x=>x.status!=='done'&&arcNorm(x.title)===arcNorm(currentStatusProp.title));
-    if(!hit){showNextStatusProp();return}
+    if(!hit){currentStatusProp=null;showNextStatusProp();return}
     currentStatusProp.targetId=hit.id;
     $('statusPropText').textContent=`📋 Yoru 提到「${hit.title}」好像好了/结束了，要现在标记结束吗？`;
     $('statusPropMeta').textContent='仅由 Yoru 亲手点击才会结束，结束后保留 3 天缓冲自动淡出。';
@@ -11777,12 +11847,14 @@ stripStatusProposals=function(text){
 
 const _origShowNextStatusProp=showNextStatusProp;
 showNextStatusProp=function(){
+  if(currentStatusProp)return;
+  if(pendingMemProp||pendingReadingProp)return;
   if(pendingStatusQueue.length&&pendingStatusQueue[0]?.action==='anni_state'){
     const bar=$('statusPropBar');if(!bar)return;
     currentStatusProp=pendingStatusQueue.shift();
     const upcoming=getUpcomingAnnis();
     const hit=upcoming.find(u=>arcNorm(u.a.name).includes(arcNorm(currentStatusProp.name))||arcNorm(currentStatusProp.name).includes(arcNorm(u.a.name)));
-    if(!hit){showNextStatusProp();return}
+    if(!hit){currentStatusProp=null;showNextStatusProp();return}
     currentStatusProp.anniKey=hit.key;
     currentStatusProp.anniName=hit.a.name;
     const meta=ANNI_STATE_MAP[currentStatusProp.state]||ANNI_STATE_MAP.reminded;
@@ -11855,11 +11927,11 @@ saveStatusForm=function(){
     if(it){
       it.kind=stFormKind;it.title=title;it.startDate=startDate;it.endDate=endDate;it.followup=fu;it.updatedAt=now;
       if(note&&note!==it.note)stAppendDatedLog(it,note,today);
-      else if(!note){it.note='';}
+      else if(!note){it.note='';it.logs=[];}
     }
   }else{
     const item={id:'st_'+uid(),kind:stFormKind,title,startDate,endDate,note,followup:fu,logs:[],status:'active',createdAt:now,updatedAt:now};
-    if(note)stAppendDatedLog(item,note,startDate);
+    if(note)stAppendDatedLog(item,note,today);
     statusStore.items.unshift(item);
   }
   if(!saveStatusBoard())return false;closeStatusForm();renderStatusBoard();
@@ -11879,7 +11951,7 @@ acceptStatusProp=function(){
       hit.updatedAt=now;
     }else{
       const item={id:'st_'+uid(),kind:p.kind,title:p.title,startDate:p.startDate||today,endDate:'',note:p.note||'',logs:[],status:'active',createdAt:now,updatedAt:now};
-      if(p.note)stAppendDatedLog(item,p.note,p.startDate||today);
+      if(p.note)stAppendDatedLog(item,p.note,today);
       statusStore.items.unshift(item);
     }
     if(!saveStatusBoard())return false;
@@ -12447,6 +12519,7 @@ async function startWorkResearch(reuseDraft=false){
     if(existing){wrStatus('已有同名作品，请清空新作品名称并从列表选择，避免重复建档。');return}
   }
   const canReuse=!!(reuseDraft&&workResearchDraft&&workResearchDraft.pool?.length&&workResearchDraft.identity&&wrDraftMatches(domain,title,target?.id));
+  if(reuseDraft&&!canReuse){wrStatus('没有匹配的可重用草稿，未发起搜索。请重新选择原作品，或明确点击开始深查。');return}
   if(target?.plotVault?.text&&!jobAppendRequested()&&!confirm(`《${title}》已有暗盒。新资料整理成功后将替换现有暗盒；失败或取消时保留原内容。继续吗？`))return;
   const job={domain,kind:domain==='reading'?'book':'media',mediaKind:target?.kind||($('wrMediaKind').value==='tv'?'tv':'movie'),title,targetId:target?.id||'',snapshot:JSON.stringify(target?.plotVault||null),
     hint:wrText($('wrHint').value,300),note:wrText(target?.note,300),isAnthology:!!$('wrAnthology')?.checked,appendMerge:!!$('wrAppendMerge')?.checked,creator:target?.author||target?.creator||'',modelId,apiKey,searchKey,epoch:vaultEpoch,

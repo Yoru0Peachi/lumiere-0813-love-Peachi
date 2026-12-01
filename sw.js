@@ -1,5 +1,5 @@
 // ==========================================================
-// 🍑 屁桃星离线小屋 Service Worker · v7.9.19
+// 🍑 屁桃星离线小屋 Service Worker · v7.10
 // 策略：network-first —— 联网时永远拿最新版（成功后可靠更新缓存），
 //       断网或服务器出错(5xx等)时从缓存开小屋；回忆本来就住在IndexedDB里，一条不少。
 // API请求（openrouter.ai / tavily 等跨域）完全不拦截，直接走网络。
@@ -46,8 +46,11 @@
 // v7.9.12: 新增多窗口共用「📋近期状态板」（ps3_status，分近期身体与近期行程/待办，自动算天数防滚车轮；API屁屁仅可提议写入/更新进展，结束与删除权100%归Yoru，结束后保留3天自动淡出）；升级📜滚动摘要固定格式（新增【日期】栏、放宽至200字并防旧事重提）。
 // v7.9.11: 书影深查与暗盒新增「短篇集分篇模式」——输入“短篇集”或勾选短篇集即按篇目分节整理（保留暂缺篇目清单，支持单篇追加合并而不覆盖旧暗盒），并在陪聊注入时启用篇级防剧透锁（仅解锁明确已读篇目，其余未读篇目严禁剧透）。
 // v7.9.10: 修复书影深查在 Gemini 2.5 Flash / GLM 等小模型上的长度截断与JSON格式失败：自动控制思考预算并支持HTTP 400参数回退；第3步整理改用稳健结构化Markdown+严格[来源N]核验（彻底告别巨型JSON引号崩溃）；新增搜索草稿暂存「仅重试整理（0搜索费）」与脱敏阶段诊断。
-const CACHE='peachstation-v7.9.19'; // v7.6.4跳过不用，屁桃星没有'4'🍑
-const SHELL=['./','./index.html'];
+// Scope-specific cache names keep installations in sibling paths independent.
+const CACHE_PREFIX='peachstation-'+encodeURIComponent(new URL(self.registration.scope).pathname)+'-';
+const CACHE=CACHE_PREFIX+'v7.10';
+const SHELL=['./','./index.html','./manifest.json','./icon-192.png','./icon-512.png','./apple-touch-icon.png'];
+const SHELL_URLS=new Set(SHELL.map(path=>new URL(path,self.registration.scope).href));
 
 self.addEventListener('install',e=>{
   e.waitUntil(
@@ -61,7 +64,7 @@ self.addEventListener('activate',e=>{
   e.waitUntil(
     caches.keys()
       // v7.4.1: 只删屁桃星自己的旧版本缓存，同域其他应用的缓存不碰
-      .then(keys=>Promise.all(keys.filter(k=>k.startsWith('peachstation-')&&k!==CACHE).map(k=>caches.delete(k))))
+      .then(keys=>Promise.all(keys.filter(k=>k.startsWith(CACHE_PREFIX)&&k!==CACHE).map(k=>caches.delete(k))))
       .then(()=>self.clients.claim())
   );
 });
@@ -71,23 +74,26 @@ self.addEventListener('fetch',e=>{
   let url;try{url=new URL(req.url)}catch(x){return}
   // 只接管同源GET（小屋自己的文件）；API等跨域请求不碰
   if(req.method!=='GET'||url.origin!==self.location.origin)return;
+  // Cache only this app's shell, not sibling applications or same-origin API data.
+  const canonical=new URL(url);canonical.search='';canonical.hash='';
+  if(!SHELL_URLS.has(canonical.href))return;
   e.respondWith(
     fetch(req).then(res=>{
       if(res&&res.ok){
         // v7.4.1: 缓存更新放进waitUntil保护，确保写入完成后SW才允许休眠
         const copy=res.clone();
-        e.waitUntil(caches.open(CACHE).then(c=>c.put(req,copy)));
+        e.waitUntil(caches.open(CACHE).then(c=>c.put(canonical.href,copy)).catch(()=>{}));
         return res;
       }
       // v7.4.1: 服务器返回错误(5xx/4xx)时优先用缓存开小屋；没缓存才把错误原样交回
       // v7.4.2: 回退限定当前CACHE，绝不从同域其他应用的缓存里取内容
-      return caches.open(CACHE).then(c=>c.match(req)).then(hit=>hit||res);
+      return caches.open(CACHE).then(c=>c.match(canonical.href)).then(hit=>hit||res);
     }).catch(()=>
       caches.open(CACHE).then(c=>
-        c.match(req).then(hit=>{
+        c.match(canonical.href).then(hit=>{
           if(hit)return hit;
           // 断网时的页面导航兜底：开小屋主页
-          if(req.mode==='navigate')return c.match('./index.html');
+          if(req.mode==='navigate')return c.match(new URL('./index.html',self.registration.scope).href).then(page=>page||new Response('离线页面尚未缓存',{status:504}));
           return new Response('',{status:504,statusText:'offline'});
         })
       )

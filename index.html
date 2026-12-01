@@ -3611,7 +3611,12 @@ function pickLastSpokenConv(list){
 }
 
 // ========== v6.9: 版本号唯一来源 ==========
-const APP_VERSION='v7.10'; // v7.6.4/v7.8.4跳过不用，屁桃星没有'4'🍑
+const APP_VERSION='v7.10.1'; // v7.6.4/v7.8.4跳过不用，屁桃星没有'4'🍑
+function localDateStr(ts){
+  const d=ts==null?new Date():new Date(ts);
+  const dt=Number.isNaN(d.getTime())?new Date():d;
+  return dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')+'-'+String(dt.getDate()).padStart(2,'0');
+}
 function syncVersionUI(){
   const s=$('verSub');if(s)s.textContent='Yoru × 屁屁 · '+APP_VERSION;
   const g=$('verSig');if(g)g.textContent='Yoru ♡ 屁屁 · 永远在一起 · '+APP_VERSION;
@@ -4251,8 +4256,17 @@ async function deepSearch(userQuery,c){
   }
 }
 
-// ========== v7.10: STORAGE MONITOR ==========
+// ========== v7.10.1: STORAGE MONITOR ==========
 let storageCheckEpoch=0;
+let storagePersistAttempted=false;
+async function ensurePersistentStorage(){
+  if(storagePersistAttempted)return;
+  storagePersistAttempted=true;
+  try{
+    if(typeof navigator.storage?.persisted==='function'&&await navigator.storage.persisted())return;
+    if(typeof navigator.storage?.persist==='function')await navigator.storage.persist();
+  }catch(e){}
+}
 function storageSize(bytes){
   return bytes>=1024*1024*1024?(bytes/(1024*1024*1024)).toFixed(1)+' GB':(bytes/(1024*1024)).toFixed(1)+' MB';
 }
@@ -4277,8 +4291,10 @@ async function checkStorage(){
     note.textContent='备用存储容量有限，无法查询准确上限；请保留完整备份。';
     return;
   }
+  ensurePersistentStorage();
+  const lsWarn=(lsTotal!==null&&lsTotal>=4*1024*1024)?`（记忆/设置区已用约 ${storageSize(lsTotal)}，接近浏览器5MB上限，建议备份）`:'';
   label.textContent='网站存储：容量未知';
-  note.textContent='浏览器未提供容量估算；不代表已满。请定期导出备份。';
+  note.textContent='浏览器未提供容量估算；不代表已满。请定期导出备份。'+lsWarn;
   try{
     if(typeof navigator.storage?.estimate!=='function')return;
     const estimate=await navigator.storage.estimate();
@@ -4288,7 +4304,7 @@ async function checkStorage(){
     const pct=Math.min(100,usage/quota*100);
     const pctText=pct>0&&pct<0.1?'不足0.1%':pct.toFixed(1)+'%';
     label.textContent='网站已用约 '+storageSize(usage)+' / 配额约 '+storageSize(quota)+'（'+pctText+'）';
-    note.textContent='含聊天与网站缓存；同源页面共享配额。配额会变化，不等于手机剩余空间，请定期备份。';
+    note.textContent='含聊天与网站缓存；同源页面共享配额。配额会变化，不等于手机剩余空间，请定期备份。'+lsWarn;
     fill.parentElement.hidden=false;fill.style.width=pct+'%';
     fill.className='storage-fill'+(pct>=90?' danger':pct>=70?' warn':'');
   }catch(e){/* Keep the explicit unknown state on unsupported or denied queries. */}
@@ -4355,12 +4371,12 @@ function delAnni(i){
 function checkAnni(){
   const today=new Date();const y=today.getFullYear(),m=today.getMonth()+1,d=today.getDate();
   const shownKey='ps3_anniShown_'+y+'_'+m+'_'+d;
-  if(localStorage.getItem(shownKey))return;
+  try{if(localStorage.getItem(shownKey))return}catch(e){}
   // v6.7: 支持季节性纪念日
   const match=anniversaries.find(a=>anniMatchesDate(a,m,d));
   // 季节性只在季节第一天弹窗
   if(match&&(!match.monthEnd||(match.month===m&&d===1))){
-    localStorage.setItem(shownKey,'1');
+    try{localStorage.setItem(shownKey,'1')}catch(e){}
     $('anniEmoji').textContent=match.emoji||'🍑';
     $('anniTitle').textContent=match.name;
     $('anniSub').textContent=match.msg||'今天是特别的一天🍑✨';
@@ -4850,8 +4866,11 @@ function doExportAll(includeKeys){
     conversations:cleanConvs
   };
   const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
-  const a=document.createElement('a');a.href=URL.createObjectURL(blob);
-  a.download=`peach-ALL-${new Date().toISOString().slice(0,10)}.json`;a.click();URL.revokeObjectURL(a.href);
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');a.href=url;
+  a.download=`peach-ALL-${localDateStr()}.json`;
+  document.body.appendChild(a);a.click();
+  setTimeout(()=>{document.body.removeChild(a);URL.revokeObjectURL(url)},3000);
   try{localStorage.setItem('ps3_lastBackup',Date.now().toString())}catch(e){}
 }
 
@@ -5791,21 +5810,27 @@ function exportC(){
   const payload={v:'6.9',conv:cleanC,at:new Date().toISOString()};
   if(withPreview)payload.promptPreview=buildPromptPreview(c);
   const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});
-  const a=document.createElement('a');a.href=URL.createObjectURL(blob);
-  a.download=`peach-${c.title||'chat'}-${new Date().toISOString().slice(0,10)}.json`;a.click();URL.revokeObjectURL(a.href);closeMenu();
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');a.href=url;
+  a.download=`peach-${c.title||'chat'}-${localDateStr()}.json`;
+  document.body.appendChild(a);a.click();
+  setTimeout(()=>{document.body.removeChild(a);URL.revokeObjectURL(url)},3000);closeMenu();
 }
 // v6.3: Markdown导出
 function exportMd(){
   const c=curConv();if(!c||!c.messages.length){alert('当前对话没有消息');return}
   const{md,title,date}=convToMd(c);
   const blob=new Blob([md],{type:'text/markdown;charset=utf-8'});
-  const a=document.createElement('a');a.href=URL.createObjectURL(blob);
-  a.download=`peach-${title}-${date}.md`;a.click();URL.revokeObjectURL(a.href);
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');a.href=url;
+  a.download=`peach-${title}-${date}.md`;
+  document.body.appendChild(a);a.click();
+  setTimeout(()=>{document.body.removeChild(a);URL.revokeObjectURL(url)},3000);
 }
 // v6.7: 导出全部对话为Markdown（每个对话一个.md，打包成zip）
 function convToMd(c){
   const title=c.title||'屁桃星对话';
-  const date=new Date(c.createdAt||Date.now()).toISOString().slice(0,10);
+  const date=localDateStr(c.createdAt||Date.now());
   const model=c.model?.name||'未知模型';
   let md=`# 🍑 ${title}\n\n`;
   md+=`> ${date} · ${model} · ${c.messages.length}条消息\n\n---\n\n`;
@@ -5841,7 +5866,7 @@ async function exportAllMd(){
     sorted.forEach((c,i)=>{
       if(!c.messages.length)return;
       const title=c.title||'未命名对话';
-      const date=new Date(c.createdAt||Date.now()).toISOString().slice(0,10);
+      const date=localDateStr(c.createdAt||Date.now());
       const model=c.model?.name||'';
       index+=`${i+1}. **${title}** · ${date} · ${c.messages.length}条 · ${model}\n`;
     });
@@ -5893,7 +5918,7 @@ async function exportAllMd(){
     });
     zip.file('001_memory.md',memFile);
     const blob=await zip.generateAsync({type:'blob',mimeType:'application/zip'});
-    const fname=`peach-all-${new Date().toISOString().slice(0,10)}.zip`;
+    const fname=`peach-all-${localDateStr()}.zip`;
     // iOS Safari兼容下载
     if(navigator.userAgent.match(/iPhone|iPad|iPod/i)){
       // iOS: 用window.open打开blob，让系统处理
@@ -5920,7 +5945,7 @@ function exportAllMdSingle(){
   let md='# 🍑 屁桃星对话档案\n\n';
   md+=`> 导出时间：${new Date().toLocaleString('zh-CN')} · 共 ${sorted.length} 个对话\n\n`;
   md+='---\n\n## 目录\n\n';
-  sorted.forEach((c,i)=>{md+=`${i+1}. ${c.title||'未命名'} · ${new Date(c.createdAt||Date.now()).toISOString().slice(0,10)}\n`});
+  sorted.forEach((c,i)=>{md+=`${i+1}. ${c.title||'未命名'} · ${localDateStr(c.createdAt||Date.now())}\n`});
   // 记忆信息
   const core=memV2.core?.trim()||'';
   if(core){md+=`\n---\n\n## 🔒 核心记忆\n\n${core}\n\n`}
@@ -5935,7 +5960,7 @@ function exportAllMdSingle(){
   });
   const blob=new Blob([md],{type:'text/markdown;charset=utf-8'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);
-  a.download=`peach-all-${new Date().toISOString().slice(0,10)}.md`;
+  a.download=`peach-all-${localDateStr()}.md`;
   document.body.appendChild(a);a.click();
   setTimeout(()=>{document.body.removeChild(a);URL.revokeObjectURL(a.href)},3000);
 }
@@ -10410,7 +10435,7 @@ function saveMsgAsStory(msgIdx){
   $('storyFormTitle').textContent='🌙 收入晚安故事书架';
   $('sfNum').value=String(nextNum);
   $('sfTitle').value=extractStoryTitle(m.content);
-  $('sfDate').value=m.ts?new Date(m.ts).toISOString().slice(0,10):new Date().toISOString().slice(0,10);
+  $('sfDate').value=localDateStr(m.ts);
   $('sfContent').value=m.content;
   $('sfFav').checked=false;
   $('storyFormOv').classList.add('active');
@@ -10424,7 +10449,7 @@ function openStoryForm(idOrNew){
     $('storyFormTitle').textContent='🌙 手动收录 / 补录故事';
     $('sfNum').value=String(nextNum);
     $('sfTitle').value='';
-    $('sfDate').value=new Date().toISOString().slice(0,10);
+    $('sfDate').value=localDateStr();
     $('sfContent').value='';
     $('sfFav').checked=false;
   }else{
@@ -10444,7 +10469,7 @@ function saveStoryForm(){
   const title=($('sfTitle').value||'').trim();
   const content=($('sfContent').value||'').trim();
   const num=parseInt($('sfNum').value,10)||(getLatestStoryNum()+1);
-  const date=($('sfDate').value||'').trim()||new Date().toISOString().slice(0,10);
+  const date=($('sfDate').value||'').trim()||localDateStr();
   const fav=!!$('sfFav').checked;
   if(!title&&!content){alert('请至少填写故事标题或正文～');return}
   loadStories();
@@ -10712,7 +10737,7 @@ function openMediaForm(id){
     mdSetFormStatus(mdTab==='all'?'done':mdTab);
     $('mdFProgress').value='';
     mdSetDateMode('today');
-    $('mdFDateVal').value=new Date().toISOString().slice(0,10);
+    $('mdFDateVal').value=localDateStr();
     $('mdFNote').value='';
   }else{
     const it=(mediaStore.items||[]).find(x=>x.id===id);if(!it)return;
@@ -10725,7 +10750,7 @@ function openMediaForm(id){
     mdSetFormStatus(it.status||'done');
     $('mdFProgress').value=it.progress||'';
     mdSetDateMode(it.dateMode||'today');
-    $('mdFDateVal').value=it.customDate||new Date().toISOString().slice(0,10);
+    $('mdFDateVal').value=it.customDate||localDateStr();
     $('mdFNote').value=it.note||'';
   }
   $('mediaFormOv').classList.add('active');

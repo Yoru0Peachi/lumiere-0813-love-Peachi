@@ -3645,7 +3645,7 @@ function pickLastSpokenConv(list){
 }
 
 // ========== v6.9: 版本号唯一来源 ==========
-const APP_VERSION='v7.11.1'; // v7.6.4/v7.8.4跳过不用，屁桃星没有'4'🍑
+const APP_VERSION='v7.11.2'; // v7.6.4/v7.8.4跳过不用，屁桃星没有'4'🍑
 function localDateStr(ts){
   const d=ts==null?new Date():new Date(ts);
   const dt=Number.isNaN(d.getTime())?new Date():d;
@@ -12170,7 +12170,7 @@ getAnniContext=function(now=Date.now()){
 };
 
 // BEGIN BUNDLED WORK RESEARCH
-// 书影深查 v7.11.1：按需运行；支持自选整理模型与三引擎检索，兼容繁简/日文汉字身份核对与思考模型高配额。
+// 书影深查 v7.11.2：按需运行；支持自选整理模型与三引擎检索，搜到周边线索也会兜底存入暗盒，不白花搜索费。
 let workResearchJob=null;
 let wrCustomModelId=''; // 记住书影深查里自选的整理模型 ID
 let workResearchDraft=null; // 暂存本轮已搜到的网页与核对身份，整理失败时可0搜索费重试
@@ -12495,24 +12495,38 @@ function wrIdentity(raw,job,sources){
   const origOk=!!(original&&(wrFuzzyHit(original,support)||wrFuzzyHit(job.title,support)));
   const creatorOk=!!(creator&&(wrFuzzyHit(creator,support)||wrFuzzyHit(creator,userCtx)));
   const langOk=/^[a-z]{2}(?:-[a-z]{2})?$/.test(language);
-  if(raw.confirmed!==true||normKind!==job.kind||!origOk||!creatorOk||!langOk){
-    const reasons=[];
-    if(raw.confirmed!==true)reasons.push('模型未确认匹配');
-    if(normKind!==job.kind)reasons.push('类型不符:'+rawKind);
-    if(!origOk)reasons.push('网页未命中原名:'+(original||'空'));
-    if(!creatorOk)reasons.push('网页未命中作者:'+(creator||'空'));
-    if(!langOk)reasons.push('语言码无效:'+(language||'空'));
-    throw new Error('原名、作者/导演或作品版本还没有足够依据（'+reasons.join(' · ')+'）。请补充作者/导演、年份或已知原名后重试；原暗盒未改动。');
-  }
+  const reasons=[];
+  if(raw.confirmed!==true)reasons.push('模型未完全确认匹配');
+  if(normKind!==job.kind)reasons.push('类型待核对');
+  if(!origOk)reasons.push('原名待核对');
+  if(!creatorOk)reasons.push('作者/导演待核对');
+  if(!langOk)reasons.push('原语言待核对');
   const year=wrText(raw.year,20);
   const finalEv=evidence.length?evidence:sources.slice(0,2).map(s=>({id:s.id,quote:wrText(s.title,80)}));
-  return {original,creator,language,year:year&&support.includes(wrNorm(year))?year:'',kind:job.kind,evidence:finalEv};
+  const unconfirmed=reasons.length>0;
+  return {
+    original:original||job.title,
+    creator:creator||job.creator||job.hint||'待确认',
+    language:langOk?language:'zh',
+    year:year&&support.includes(wrNorm(year))?year:'',
+    kind:job.kind,
+    evidence:finalEv,
+    unconfirmed,
+    note:reasons.join(' · ')
+  };
 }
 function wrPlotQueries(raw,job,identity){
   const zh=Array.isArray(raw.zh_queries)?raw.zh_queries:[],native=Array.isArray(raw.native_queries)?raw.native_queries:[];
-  const make=(arr,title,lang)=>arr.slice(0,3).filter(x=>wrText(x)).map(x=>({query:title+' '+identity.creator+' '+wrText(x,100),lang,purpose:'剧情资料'}));
-  const items=[...make(zh,job.title,'zh'),...make(native,identity.original,identity.language)];
-  if(zh.filter(x=>wrText(x)).length<2||native.filter(x=>wrText(x)).length<2)throw new Error('未生成完整的中文与原文检索计划，请重试；原暗盒未改动。');
+  const creatorHint=identity.creator&&identity.creator!=='待确认'?identity.creator:'';
+  const make=(arr,title,lang)=>arr.slice(0,3).filter(x=>wrText(x)).map(x=>({query:(title+' '+creatorHint+' '+wrText(x,100)).trim(),lang,purpose:'剧情与评价资料'}));
+  let items=[...make(zh,job.title,'zh'),...make(native,identity.original,identity.language)];
+  if(items.length<2){
+    const extra=[
+      {query:(job.title+' '+creatorHint+' 简介 书评 评价').trim(),lang:'zh',purpose:'简介与评价'},
+      {query:(job.title+' '+creatorHint+' 剧情 剧透 解析').trim(),lang:'zh',purpose:'剧情线索'}
+    ];
+    items=[...items,...extra];
+  }
   return wrQueries(items,job,6);
 }
 
@@ -12657,9 +12671,21 @@ async function wrSynthesize(job,identity,sources,final=false){
   return wrParseMarkdownDigest(rawMd,sources);
 }
 
+function wrBuildRawClueDigest(job,sources,reason){
+  const sections={identity:[],characters:[],events:[],trick:[],ending:[],conflicts:[]};
+  const pick=(sources||job.pool||[]).slice(0,10);
+  for(const s of pick){
+    const excerpt=wrText(s.content,420).replace(/\s+/g,' ').trim();
+    if(!excerpt)continue;
+    sections.events.push({text:`【网页线索】${wrText(s.title,90)}：${excerpt}`,evidence:[{id:s.id,quote:wrText(s.title,60)}]});
+  }
+  return {sections,accepted:sections.events.length,rejected:0,gaps:'未能整理出完整结构化剧情（'+(reason||'资料零散')+'），以上保留本轮已搜到的网页简介、评论或周边线索，供参考背景。',rawFallback:true};
+}
 function wrDossier(job,identity,digest){
   const lines=[`《${job.title}》书影研究笔记`,`原名：${identity.original}；作者/导演：${identity.creator}${identity.year?'；年份：'+identity.year:''}`,
     '这是根据网页资料整理的中文笔记，非全书/全片完整知识。请继续遵守阅读/观影进度，缺少的部分不得猜补。'];
+  if(identity.unconfirmed)lines.push(`⚠️ 注意：本轮未能完全核实原版名或作者（${identity.note||'证据有限'}），以下为搜到的相关资料/评论，仅供背景参考，切勿脑补未证实细节。`);
+  if(digest.rawFallback)lines.push('⚠️ 注意：本条为原始网页线索摘录版（未找到完整剧透），用于让屁屁先了解这本书/作品的基本情况与评价。');
   const ids=new Set((identity.evidence||[]).map(e=>e.id));
   for(const [key,label] of Object.entries(WR_SECTIONS)){
     lines.push('\n## '+label);
@@ -12763,7 +12789,7 @@ async function startWorkResearch(reuseDraft=false){
       wrStatus('1/4 · 正在根据网页核对原版名与作者/导演…');
       const identityRaw=await wrModel(job,'根据真实网页确认用户指定的同一作品：核对中文译名对应的原版名、作者/导演、版本年份及作品类型，留意同名重拍和书影改编。尊重用户提供的作者、年份等限定；若冲突、歧义或证据不足，confirmed=false。返回 {"confirmed":true,"kind":"book|media","original":"原名","creator":"作者或导演","year":"年份或空","language":"ja/en/zh等","evidence":[{"id":1,"quote":"原文短句"}],"zh_queries":["3条中文查询后缀"],"native_queries":["3条原语言查询后缀"]}。后缀关注详细剧情/人物关系、时间线/结局、核心诡计/反转解释（如日文ネタバレ・トリック・結末、英文ending explained/spoilers；若 hint 或书名提示为短篇集，后缀请加入目录/各篇书评/収録作ネタバレ以便按篇收集）。作品原为中文时两组都用中文但角度不同。',{requested_title:title,kind:job.kind,media_kind:job.mediaKind,creator:job.creator,hint:job.hint,sources:identitySources.map(s=>({id:s.id,title:s.title,content:wrText(s.content,1500)}))},6000,'2/4 作品身份核对');
       identity=wrIdentity(identityRaw,job,identitySources);
-      wrStatus('2/4 · 原名线索已核对，正在中文＋原语言分路查剧情…');
+      wrStatus(identity.unconfirmed?'2/4 · 原名信息尚不完整，先继续搜集简介、评价与周边线索…':'2/4 · 原名线索已核对，正在中文＋原语言分路查剧情…');
       const queries=wrPlotQueries(identityRaw,job,identity);await wrSearchBatch(job,queries,2);
       // 搜完立即暂存草稿，后续即使整理失败也可0搜索费重试
       workResearchDraft={epoch:job.epoch,domain:job.domain,targetId:job.targetId,title:job.title,identity,pool:job.pool.map(x=>({...x})),trace:[...job.trace]};
@@ -12792,13 +12818,42 @@ async function startWorkResearch(reuseDraft=false){
       }
     }
     wrCheck(job);
-    if(!digest.accepted)throw new Error('未得到带有效来源标注的剧情笔记，原暗盒未改动。可点击「仅重试整理」或补充作品线索后再查。');
-    wrStatus('4/4 · 整理完成，正在写入暗盒…');
+    let usedFallback=false;
+    if(!digest.accepted&&job.pool.length){
+      const hasOldVault=!!(job.targetId&&JSON.parse(job.snapshot||'null')?.text);
+      if(hasOldVault&&!job.appendMerge){
+        throw new Error('本轮未整理出完整剧情，为保护已有暗盒未覆盖。可勾选「追加合并」或点「仅重试整理」。');
+      }
+      digest=wrBuildRawClueDigest(job,sources,'未找到完整带出处剧情');
+      usedFallback=true;
+    }
+    if(!digest.accepted)throw new Error('本轮未取得可用网页线索，原暗盒未改动。');
+    wrStatus('4/4 · 正在写入暗盒…');
     const saved=wrCommit(job,identity,digest);
-    const covered=Object.entries(WR_SECTIONS).filter(([k])=>k!=='conflicts'&&digest.sections[k].length).map(([,v])=>v);
-    wrStatus(`已存入《${saved.title}》暗盒。\n有资料：${covered.join('、')||'仅来源分歧'}。\n${digest.sections.trick.length?'诡计部分有来源笔记，仍可能不完整。':'核心诡计：暂缺可用依据。'}\n${digest.sections.ending.length?'结局部分有来源笔记。':'结局：暂缺可用依据。'}\n实际请求：${job.searches} 次搜索、${job.models} 次模型。正文已隐藏，之后可按阅读/观影进度讨论。`);
+    if(usedFallback){
+      // 保留草稿以便用户想换模型时 0 搜索费重新整理
+      workResearchDraft={epoch:job.epoch,domain:job.domain,targetId:saved.id,title:saved.title,identity,pool:job.pool.map(x=>({...x})),trace:[...job.trace]};
+      wrStatus(`已将本轮搜到的 ${digest.accepted} 条网页线索/简介存入《${saved.title}》暗盒（未找到完整剧情，已标注仅供参考，屁屁聊天时能先了解大致背景）。\n实际请求：${job.searches} 次搜索、${job.models} 次模型。`);
+    }else{
+      const covered=Object.entries(WR_SECTIONS).filter(([k])=>k!=='conflicts'&&digest.sections[k].length).map(([,v])=>v);
+      const uncNote=identity.unconfirmed?'（部分原名/作者信息未完全核实，已标注仅供参考）\n':'';
+      wrStatus(`已存入《${saved.title}》暗盒。\n${uncNote}有资料：${covered.join('、')||'仅来源分歧'}。\n${digest.sections.trick.length?'诡计部分有来源笔记，仍可能不完整。':'核心诡计：暂缺可用依据。'}\n${digest.sections.ending.length?'结局部分有来源笔记。':'结局：暂缺可用依据。'}\n实际请求：${job.searches} 次搜索、${job.models} 次模型。正文已隐藏，之后可按阅读/观影进度讨论。`);
+    }
   }catch(e){
-    const msg=e.name==='AbortError'?'请求超时，本次未保存。可稍后重试。':wrText(e.message,420);
+    const msg=e.name==='AbortError'?'请求超时。':wrText(e.message,420);
+    const hasOldVault=!!(job.targetId&&JSON.parse(job.snapshot||'null')?.text);
+    if(!job.cancelled&&job.pool.length&&(!hasOldVault||job.appendMerge)){
+      try{
+        const fallbackId={original:job.title,creator:job.creator||job.hint||'待确认',language:'zh',year:'',kind:job.kind,evidence:job.pool.slice(0,2).map(s=>({id:s.id,quote:wrText(s.title,60)})),unconfirmed:true,note:'整理中断，已保留原始线索'};
+        const fbDigest=wrBuildRawClueDigest(job,job.pool,msg);
+        if(fbDigest.accepted){
+          const saved=wrCommit(job,fallbackId,fbDigest);
+          workResearchDraft={epoch:job.epoch,domain:job.domain,targetId:saved.id,title:saved.title,identity:fallbackId,pool:job.pool.map(x=>({...x})),trace:[...job.trace]};
+          if(workResearchJob===job)wrStatus(`整理过程遇到小状况（${msg}），但已把本轮搜到的 ${fbDigest.accepted} 条网页线索兜底存入《${saved.title}》暗盒，没白花搜索费🍑\n💡 也可换个模型点下方「仅重试整理」（0搜索费）。`);
+          return;
+        }
+      }catch(_fbErr){}
+    }
     const hint=workResearchDraft&&workResearchDraft.pool?.length?'\n💡 已搜到的网页已暂存，可直接点下方「仅重试整理」复用，不再重复扣搜索额度。':'';
     if(workResearchJob===job)wrStatus(msg+hint);
   }finally{

@@ -1830,6 +1830,15 @@ body.smode .smode-badge{display:inline}
  <section class="ov-box" role="dialog" aria-modal="true" aria-labelledby="searchOptionsTitle" style="max-width:430px">
   <h3 id="searchOptionsTitle">🔍 选择本次搜索</h3>
   <p class="hint">普通 / 高级搜索只对下一条发送的消息生效。书影深查在独立窗口完成，不必发聊天消息。</p>
+  <div class="field" style="margin:8px 0 10px">
+   <label class="label" for="searchOptEngine" style="font-size:12px">🌐 本次搜索引擎（普通 / 高级搜索）</label>
+   <select class="inp" id="searchOptEngine">
+    <option value="inherit">跟随全局设置</option>
+    <option value="tavily">Tavily（免费额度）</option>
+    <option value="openrouter">OpenRouter 内置联网</option>
+    <option value="exa">Exa</option>
+   </select>
+  </div>
   <div class="search-options">
    <button type="button" id="searchChooseOff" onclick="chooseSearchMode(false)">不搜索 · 直接聊天</button>
    <button type="button" id="searchChooseNormal" onclick="chooseSearchMode('normal')">🔍 普通搜索 · 最多 6 次</button>
@@ -3645,7 +3654,7 @@ function pickLastSpokenConv(list){
 }
 
 // ========== v6.9: 版本号唯一来源 ==========
-const APP_VERSION='v7.11.2'; // v7.6.4/v7.8.4跳过不用，屁桃星没有'4'🍑
+const APP_VERSION='v7.11.3'; // v7.6.4/v7.8.4跳过不用，屁桃星没有'4'🍑
 function localDateStr(ts){
   const d=ts==null?new Date():new Date(ts);
   const dt=Number.isNaN(d.getTime())?new Date():d;
@@ -3857,6 +3866,9 @@ function updateSearchUI(){
   $('searchBtn').style.background=mode==='deep'?'rgba(200,155,255,.15)':mode==='normal'?'rgba(100,180,255,.15)':'';
   $('searchBtn').style.color=mode==='deep'?'#C89BFF':mode==='normal'?'#7CB8FF':'';
   $('searchBtn').setAttribute('aria-pressed',String(!!mode));
+  const engName=searchSelection?.engine?(searchSelection.engine==='openrouter'?'OpenRouter 联网':searchSelection.engine==='exa'?'Exa':'Tavily'):'';
+  if(mode==='normal'&&$('searchHint'))$('searchHint').textContent='🔍 普通搜索已开启'+(engName?'（'+engName+'）':'')+' · 仅下一条生效';
+  if(mode==='deep'&&$('deepSearchHint'))$('deepSearchHint').textContent='🔮 高级搜索已开启'+(engName?'（'+engName+'）':'')+' · 仅下一条生效';
   $('searchHint').classList.toggle('show',mode==='normal');
   $('deepSearchHint').classList.toggle('show',mode==='deep');
 }
@@ -3866,14 +3878,29 @@ function clearSearchSelection(){
 function closeSearchOptions(){$('searchOptionsOv').classList.remove('active')}
 function toggleSearch(){
   if(loading||importBusy){rdToast('请等本轮完成后再选择搜索🍑');return}
+  const sel=$('searchOptEngine');
+  if(sel){
+    const curG=getGlobalSearchEngine();
+    const gLabel=curG==='openrouter'?'OpenRouter 内置联网':curG==='exa'?'Exa':'Tavily';
+    const inh=sel.querySelector('option[value="inherit"]');
+    if(inh)inh.textContent='跟随全局设置（当前：'+gLabel+'）';
+    sel.value=searchSelection?.engineOverride||'inherit';
+  }
   $('searchOptionsOv').classList.add('active');
 }
 function chooseSearchMode(mode){
   if(mode!==false&&mode!=='normal'&&mode!=='deep')return;
   if(mode&&(loading||importBusy||typeof workResearchJob!=='undefined'&&workResearchJob)){rdToast('请等当前任务完成后再选择搜索🍑');return}
-  if(mode){const scfg=getActiveSearchConfig();if(!scfg.ready){rdToast(scfg.error);return}}
+  let chosenEngine=null,engineOverride='inherit';
+  if(mode){
+    const rawSel=$('searchOptEngine')?.value||'inherit';
+    engineOverride=['tavily','exa','openrouter'].includes(rawSel)?rawSel:'inherit';
+    const scfg=getActiveSearchConfig(engineOverride==='inherit'?null:engineOverride);
+    if(!scfg.ready){rdToast(scfg.error);return}
+    chosenEngine=scfg.engine;
+  }
   if(!mode)clearSearchSelection();
-  else{searchMode=mode;searchSelection={mode,convId:curConv()?.id||null,requestedAt:Date.now(),trigger:'manual_menu'};updateSearchUI()}
+  else{searchMode=mode;searchSelection={mode,engine:chosenEngine,engineOverride,convId:curConv()?.id||null,requestedAt:Date.now(),trigger:'manual_menu'};updateSearchUI()}
   closeSearchOptions();
 }
 function consumeSearchSelection(hasText){
@@ -4082,8 +4109,8 @@ async function runSearchBatch(queries,tk,maxResults,toastPrefix,round=1){
   await Promise.all(Array.from({length:Math.min(3,queries.length)},worker));
   return results;
 }
-async function runSearchPlan(planObj,mode){
-  const scfg=getActiveSearchConfig();if(vacationOn||!scfg.ready)return null;
+async function runSearchPlan(planObj,mode,overrideEngine){
+  const scfg=getActiveSearchConfig(overrideEngine);if(vacationOn||!scfg.ready)return null;
   const limit=mode==='deep'?10:6;
   const plan=planObj.queries.slice(0,limit);
   if(!plan.length)return {text:'',sources:[],mode,resolvedTopic:planObj.resolvedTopic||null,planNote:planObj.note||'未能生成有效检索词。',queryDetails:[]};
@@ -4295,14 +4322,14 @@ ${guide}
   };
 }
 
-async function normalSearch(userQuery,c){
-  if(vacationOn||!getActiveSearchConfig().ready)return null;
+async function normalSearch(userQuery,c,overrideEngine){
+  if(vacationOn||!getActiveSearchConfig(overrideEngine).ready)return null;
   try{
     if($('copyToast'))$('copyToast').textContent='🔍 正在规划多语言检索…';
     const plan=await generateSearchPlan(userQuery,c,{mode:'normal',maxQueries:6});
     if(vacationOn)return null;
     if($('copyToast'))$('copyToast').textContent='🔍 正在按 '+plan.queries.length+' 个角度搜索…';
-    return await runSearchPlan(plan,'normal');
+    return await runSearchPlan(plan,'normal',overrideEngine);
   }catch(e){
     if(!vacationOn&&$('copyToast')){
       $('copyToast').textContent='🔍 搜索未完成：'+e.message;$('copyToast').classList.add('show');
@@ -4312,8 +4339,8 @@ async function normalSearch(userQuery,c){
   }
 }
 
-async function deepSearch(userQuery,c){
-  const scfg=getActiveSearchConfig();
+async function deepSearch(userQuery,c,overrideEngine){
+  const scfg=getActiveSearchConfig(overrideEngine);
   if(vacationOn||!scfg.ready)return null;
   try{
     if($('copyToast'))$('copyToast').textContent='🔮 第1轮探路规划中…';
@@ -5436,10 +5463,10 @@ async function send(){
     try{
     if(isDeep){
       // v6.8/v6.9: 深度搜索（计划器可看到最近对话）
-      searchResult=await deepSearch(text,c);
+      searchResult=await deepSearch(text,c,searchRequest?.engine);
     }else{
       // v7.7.17: 普通搜索升级为单轮多语言多角度智能规划（≤6次，自动结合上下文还原主题）
-      searchResult=await normalSearch(text,c);
+      searchResult=await normalSearch(text,c,searchRequest?.engine);
       if(searchResult?.resolvedTopic){
         c.messages[c.messages.length-1].searchResolved={original:text,resolved:searchResult.resolvedTopic};
       }

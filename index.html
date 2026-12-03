@@ -3645,7 +3645,7 @@ function pickLastSpokenConv(list){
 }
 
 // ========== v6.9: 版本号唯一来源 ==========
-const APP_VERSION='v7.11'; // v7.6.4/v7.8.4跳过不用，屁桃星没有'4'🍑
+const APP_VERSION='v7.11.1'; // v7.6.4/v7.8.4跳过不用，屁桃星没有'4'🍑
 function localDateStr(ts){
   const d=ts==null?new Date():new Date(ts);
   const dt=Number.isNaN(d.getTime())?new Date():d;
@@ -3967,9 +3967,17 @@ function parseOpenRouterWebRawResults(data,maxResults){
     if(!u||seen.has(u))continue;
     seen.add(u);
     const title=a.url_citation?.title||a.title||u;
-    const excerpt=a.url_citation?.content||a.content||fallbackText;
+    const annTxt=a.url_citation?.content||a.content||'';
+    const excerpt=annTxt&&fallbackText&&annTxt.length<300?(annTxt+'\n'+fallbackText):(annTxt||fallbackText);
     out.push({url:u,title,content:excerpt,raw_content:excerpt,published_date:''});
     if(out.length>=maxResults)break;
+  }
+  if(!out.length&&fallbackText){
+    const re=/\[([^\]]{1,140})\]\((https?:\/\/[^\s)]+)\)/g;let m;
+    while((m=re.exec(fallbackText))&&out.length<maxResults){
+      if(seen.has(m[2]))continue;seen.add(m[2]);
+      out.push({url:m[2],title:m[1],content:fallbackText,raw_content:fallbackText,published_date:''});
+    }
   }
   return out;
 }
@@ -12162,7 +12170,7 @@ getAnniContext=function(now=Date.now()){
 };
 
 // BEGIN BUNDLED WORK RESEARCH
-// 书影深查 v7.11：按需运行；支持弹窗内自选整理模型与三引擎检索（Tavily / Exa / OpenRouter联网）；原始资料是证据，暗盒正文是带出处的中文整理。
+// 书影深查 v7.11.1：按需运行；支持自选整理模型与三引擎检索，兼容繁简/日文汉字身份核对与思考模型高配额。
 let workResearchJob=null;
 let wrCustomModelId=''; // 记住书影深查里自选的整理模型 ID
 let workResearchDraft=null; // 暂存本轮已搜到的网页与核对身份，整理失败时可0搜索费重试
@@ -12414,11 +12422,11 @@ async function wrSearchBatch(job,queries,round){
         }else if(job.searchEngine==='openrouter'){
           const data=await wrFetchJSON(job,'https://openrouter.ai/api/v1/chat/completions',{
             model:job.modelId,
-            messages:[{role:'user',content:'请联网检索并列出与以下查询最相关的网页事实要点（保持原语言或中文，简明准确，不要编造）：'+item.query}],
-            plugins:[{id:'web',max_results:4}],
-            max_tokens:1200,temperature:0.1,...wrReasoningOpt(job.modelId,'plan')
+            messages:[{role:'user',content:'请联网检索并保留网页中的原版作品名、作者/导演原名、出版年份、收录篇目及关键事实要点（简明准确，不要编造）：'+item.query}],
+            plugins:[{id:'web',max_results:5}],
+            max_tokens:2400,temperature:0.1,...wrReasoningOpt(job.modelId,'plan')
           },false,{useOpenRouter:true});
-          rawResults=parseOpenRouterWebRawResults(data,4);
+          rawResults=parseOpenRouterWebRawResults(data,5);
         }else{
           const data=await wrFetchJSON(job,'https://api.tavily.com/search',{
             api_key:job.searchKey,query:item.query,search_depth:round===1?'basic':'advanced',
@@ -12444,7 +12452,7 @@ async function wrSearchBatch(job,queries,round){
           }
           job.pool.push({id:job.pool.length+1,url,title:wrText(r.title,140)||url,content,date:wrText(r.published_date,80),round,lang:item.lang,excerpted:true});
         }
-      }catch(e){wrCheck(job);entry.error=e.name==='AbortError'?'检索超时':wrText(e.message,140)}
+      }catch(e){wrCheck(job);entry.error=e.name==='AbortError'?'检索超时':(job.searchEngine==='exa'&&/failed to fetch|load failed|network/i.test(String(e.message||''))?'Exa 浏览器跨域受限，请改用 OpenRouter 内置联网或 Tavily':wrText(e.message,140))}
     }
   };
   await Promise.all([worker(),worker()]);wrCheck(job);
@@ -12464,20 +12472,41 @@ function wrQuotes(items,sources){
   }
   return accepted;
 }
+function wrFuzzyHit(needle,haystack){
+  const n=wrNorm(needle),h=wrNorm(haystack);
+  if(!n||!h)return false;
+  if(h.includes(n))return true;
+  // 容忍繁简/日文汉字单字差异或副标题差异：拆词/按字命中率>=50%（至少2字）
+  const chars=Array.from(n.replace(/[\s·・:：()（）《》「」『』\[\]\-—_]/g,''));
+  if(chars.length>=2){
+    const matched=chars.filter(ch=>h.includes(ch)).length;
+    if(matched>=Math.max(2,Math.ceil(chars.length*0.5)))return true;
+  }
+  return false;
+}
 function wrIdentity(raw,job,sources){
-  const original=wrText(raw.original,160),creator=wrText(raw.creator,100),language=wrText(raw.language,12);
+  const original=wrText(raw.original,160),creator=wrText(raw.creator,100),language=wrText(raw.language,12).toLowerCase();
   const evidence=wrQuotes(raw.evidence,sources);
-  // 同时允许直接从已检索网页原文中核对原名和作者，避免小模型截取引句时因标点差异误判失败
+  const rawKind=String(raw.kind||'').toLowerCase();
+  const normKind=/book|novel|reading|fiction|小说|书/.test(rawKind)?'book':/media|movie|film|tv|drama|anime|影|剧/.test(rawKind)?'media':rawKind;
   const allSrcText=wrNorm(sources.map(s=>(s.title||'')+' '+(s.content||'')).join(' '));
   const support=wrNorm(evidence.map(x=>x.quote).join(' '))+' '+allSrcText;
-  const origOk=original&&support.includes(wrNorm(original));
-  const creatorOk=creator&&(support.includes(wrNorm(creator))||(job.creator&&wrNorm(creator)===wrNorm(job.creator)));
-  if(raw.confirmed!==true||raw.kind!==job.kind||!origOk||!creatorOk||!/^[a-z]{2}(?:-[a-z]{2})?$/.test(language)){
-    throw new Error('原名、作者/导演或作品版本还没有足够依据。请补充作者/导演、年份或已知原名后重试；原暗盒未改动。');
+  const userCtx=wrNorm([job.title,job.creator,job.hint].filter(Boolean).join(' '));
+  const origOk=!!(original&&(wrFuzzyHit(original,support)||wrFuzzyHit(job.title,support)));
+  const creatorOk=!!(creator&&(wrFuzzyHit(creator,support)||wrFuzzyHit(creator,userCtx)));
+  const langOk=/^[a-z]{2}(?:-[a-z]{2})?$/.test(language);
+  if(raw.confirmed!==true||normKind!==job.kind||!origOk||!creatorOk||!langOk){
+    const reasons=[];
+    if(raw.confirmed!==true)reasons.push('模型未确认匹配');
+    if(normKind!==job.kind)reasons.push('类型不符:'+rawKind);
+    if(!origOk)reasons.push('网页未命中原名:'+(original||'空'));
+    if(!creatorOk)reasons.push('网页未命中作者:'+(creator||'空'));
+    if(!langOk)reasons.push('语言码无效:'+(language||'空'));
+    throw new Error('原名、作者/导演或作品版本还没有足够依据（'+reasons.join(' · ')+'）。请补充作者/导演、年份或已知原名后重试；原暗盒未改动。');
   }
   const year=wrText(raw.year,20);
   const finalEv=evidence.length?evidence:sources.slice(0,2).map(s=>({id:s.id,quote:wrText(s.title,80)}));
-  return {original,creator,language,year:year&&support.includes(wrNorm(year))?year:'',kind:raw.kind,evidence:finalEv};
+  return {original,creator,language,year:year&&support.includes(wrNorm(year))?year:'',kind:job.kind,evidence:finalEv};
 }
 function wrPlotQueries(raw,job,identity){
   const zh=Array.isArray(raw.zh_queries)?raw.zh_queries:[],native=Array.isArray(raw.native_queries)?raw.native_queries:[];
@@ -12726,13 +12755,13 @@ async function startWorkResearch(reuseDraft=false){
       wrStatus(`♻️ 正在复用已搜到的 ${job.pool.length} 条网页重新整理（0搜索费）…`);
     }else{
       wrStatus('1/4 · 确定作品线索，准备核对原名…');
-      const seed=await wrModel(job,'生成用于核对作品身份的两个短查询：一条中文，一条可能的原语言。译名需查证，不能把直译当原名。不确定原语言时第二条也用中文查作者/导演和原名。返回 {"queries":[{"query":"...","lang":"zh","purpose":"..."}]}，不要搜索剧情。',{title,kind:job.kind,media_kind:job.mediaKind,creator:job.creator,hint:job.hint},1600,'1/4 生成核查词');
+      const seed=await wrModel(job,'生成用于核对作品身份的两个短查询：一条中文，一条可能的原语言。译名需查证，不能把直译当原名。不确定原语言时第二条也用中文查作者/导演和原名。返回 {"queries":[{"query":"...","lang":"zh","purpose":"..."}]}，不要搜索剧情。',{title,kind:job.kind,media_kind:job.mediaKind,creator:job.creator,hint:job.hint},4096,'1/4 生成核查词');
       const seeds=wrQueries(seed.queries,job,2);if(!seeds.length)throw new Error('没有生成可用的作品核查词');
       await wrSearchBatch(job,seeds,1);
-      if(!job.pool.length)throw new Error('本轮未取得可用网页，原暗盒未改动');
+      if(!job.pool.length){const firstErr=job.trace.find(t=>t.error)?.error;throw new Error('本轮未取得可用网页'+(firstErr?'（'+firstErr+'）':'')+'，原暗盒未改动');}
       const identitySources=wrEvidence(job);
       wrStatus('1/4 · 正在根据网页核对原版名与作者/导演…');
-      const identityRaw=await wrModel(job,'根据真实网页确认用户指定的同一作品：核对中文译名对应的原版名、作者/导演、版本年份及作品类型，留意同名重拍和书影改编。尊重用户提供的作者、年份等限定；若冲突、歧义或证据不足，confirmed=false。返回 {"confirmed":true,"kind":"book|media","original":"原名","creator":"作者或导演","year":"年份或空","language":"ja/en/zh等","evidence":[{"id":1,"quote":"原文短句"}],"zh_queries":["3条中文查询后缀"],"native_queries":["3条原语言查询后缀"]}。后缀关注详细剧情/人物关系、时间线/结局、核心诡计/反转解释（如日文ネタバレ・トリック・結末、英文ending explained/spoilers；若 hint 或书名提示为短篇集，后缀请加入目录/各篇书评/収録作ネタバレ以便按篇收集）。作品原为中文时两组都用中文但角度不同。',{requested_title:title,kind:job.kind,media_kind:job.mediaKind,creator:job.creator,hint:job.hint,sources:identitySources.map(s=>({id:s.id,title:s.title,content:wrText(s.content,1500)}))},3200,'2/4 作品身份核对');
+      const identityRaw=await wrModel(job,'根据真实网页确认用户指定的同一作品：核对中文译名对应的原版名、作者/导演、版本年份及作品类型，留意同名重拍和书影改编。尊重用户提供的作者、年份等限定；若冲突、歧义或证据不足，confirmed=false。返回 {"confirmed":true,"kind":"book|media","original":"原名","creator":"作者或导演","year":"年份或空","language":"ja/en/zh等","evidence":[{"id":1,"quote":"原文短句"}],"zh_queries":["3条中文查询后缀"],"native_queries":["3条原语言查询后缀"]}。后缀关注详细剧情/人物关系、时间线/结局、核心诡计/反转解释（如日文ネタバレ・トリック・結末、英文ending explained/spoilers；若 hint 或书名提示为短篇集，后缀请加入目录/各篇书评/収録作ネタバレ以便按篇收集）。作品原为中文时两组都用中文但角度不同。',{requested_title:title,kind:job.kind,media_kind:job.mediaKind,creator:job.creator,hint:job.hint,sources:identitySources.map(s=>({id:s.id,title:s.title,content:wrText(s.content,1500)}))},6000,'2/4 作品身份核对');
       identity=wrIdentity(identityRaw,job,identitySources);
       wrStatus('2/4 · 原名线索已核对，正在中文＋原语言分路查剧情…');
       const queries=wrPlotQueries(identityRaw,job,identity);await wrSearchBatch(job,queries,2);

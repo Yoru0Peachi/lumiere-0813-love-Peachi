@@ -696,9 +696,23 @@ body.smode .smode-badge{display:inline}
    <p class="hint">去 <a href="https://openrouter.ai/keys" target="_blank">openrouter.ai</a> 获取</p>
   </div>
   <div class="field">
-   <label class="label">🔍 Tavily 搜索 Key（可选）</label>
+   <label class="label" for="searchEngine">🌐 联网搜索引擎</label>
+   <select class="inp" id="searchEngine" onchange="saveGlobal()">
+    <option value="tavily">Tavily（每月1000次免费）</option>
+    <option value="exa">Exa（免绑卡每月$10免费 · 含高质量正文）</option>
+    <option value="openrouter">OpenRouter 内置联网（免额外Key · 扣OpenRouter余额）</option>
+   </select>
+   <p class="hint">日常搜索与书影深查默认使用此引擎；也可在书影深查弹窗里临时切换。</p>
+  </div>
+  <div class="field">
+   <label class="label">🔍 Tavily 搜索 Key（选填）</label>
    <input type="password" id="tavilyKey" class="inp" placeholder="tvly-...">
-   <p class="hint">去 <a href="https://app.tavily.com/home" target="_blank">tavily.com</a> 获取 · 每月1000次免费搜索 · 让屁屁能联网查资料</p>
+   <p class="hint">去 <a href="https://app.tavily.com/home" target="_blank" rel="noopener noreferrer">tavily.com</a> 获取 · 每月1000次免费搜索</p>
+  </div>
+  <div class="field">
+   <label class="label">✨ Exa 搜索 Key（选填）</label>
+   <input type="password" id="exaKey" class="inp" placeholder="exa-...">
+   <p class="hint">去 <a href="https://dashboard.exa.ai/api-keys" target="_blank" rel="noopener noreferrer">exa.ai</a> 获取 · 免绑卡每月送$10免费额度（约2500次搜索）· 仅保存在本机</p>
   </div>
    <div class="field">
     <button type="button" class="toggle-btn" id="navKeysToggle" onclick="togglePanel('navKeysPanel','navKeysToggle','🗺️ 导航路线 Key（可选）')">▶ 🗺️ 导航路线 Key（可选）</button>
@@ -1840,6 +1854,26 @@ body.smode .smode-badge{display:inline}
    <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" id="wrAnthology"> 📚 短篇集（按篇目分节整理）</label>
    <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" id="wrAppendMerge"> ➕ 追加合并到原暗盒（不覆盖旧内容）</label>
   </div>
+  <div class="field">
+   <label class="label" for="wrModelMode">🤖 整理模型（本次深查）</label>
+   <select class="inp" id="wrModelMode" onchange="wrOnModelModeChange()">
+    <option value="summary">跟随全局摘要模型（默认）</option>
+    <option value="conv">跟随当前对话模型（例如 Opus 亲自整理）</option>
+    <option value="custom">自选模型（从 OpenRouter 列表挑选）</option>
+   </select>
+   <div id="wrModelPickRow" hidden style="margin-top:6px">
+    <button type="button" class="m-btn" onclick="openMO('wrModel')" style="width:100%"><span id="wrModelBtnN">点击搜索并选择模型…</span><span>🔍</span></button>
+   </div>
+  </div>
+  <div class="field">
+   <label class="label" for="wrEngine">🌐 搜索引擎（本次深查）</label>
+   <select class="inp" id="wrEngine" onchange="wrUpdateModelUI()">
+    <option value="inherit">跟随全局设置</option>
+    <option value="tavily">Tavily</option>
+    <option value="exa">Exa</option>
+    <option value="openrouter">OpenRouter 内置联网</option>
+   </select>
+  </div>
   <p class="hint" id="wrModel"></p>
   <p class="hint">最多 12 次搜索、4 次整理流程模型请求（不含接口兼容重试），会比普通搜索慢、消耗更多额度。只把有出处的中文整理存入暗盒，查不到的内容保留为空；查到资料也不代表完整或一定正确。</p>
   <p id="wrStatus" role="status" aria-live="polite" style="white-space:pre-wrap;line-height:1.7;margin:14px 0;color:var(--pink)"></p>
@@ -2415,7 +2449,7 @@ const PeachDB={
 // ========== PERSISTENCE ==========
 function saveGlobal(){
   try{
-    const value=JSON.stringify({k:$('apiKey').value,tk:$('tavilyKey').value,ghk:$('ghKey')?.value||'',bmk:$('bmapKey')?.value||'',amk:$('amapKey')?.value||'',ams:$('amapSec')?.value||'',sp:$('sys').value,m:gModel,p:gParams});
+    const value=JSON.stringify({k:$('apiKey').value,tk:$('tavilyKey').value,ek:$('exaKey')?.value||'',se:$('searchEngine')?.value||'tavily',wrm:typeof wrCustomModelId==='string'?wrCustomModelId:'',ghk:$('ghKey')?.value||'',bmk:$('bmapKey')?.value||'',amk:$('amapKey')?.value||'',ams:$('amapSec')?.value||'',sp:$('sys').value,m:gModel,p:gParams});
     localStorage.setItem('ps3_g',value);
     if(localStorage.getItem('ps3_g')!==value)throw Error('save failed');
     return true;
@@ -3611,7 +3645,7 @@ function pickLastSpokenConv(list){
 }
 
 // ========== v6.9: 版本号唯一来源 ==========
-const APP_VERSION='v7.10.1'; // v7.6.4/v7.8.4跳过不用，屁桃星没有'4'🍑
+const APP_VERSION='v7.11'; // v7.6.4/v7.8.4跳过不用，屁桃星没有'4'🍑
 function localDateStr(ts){
   const d=ts==null?new Date():new Date(ts);
   const dt=Number.isNaN(d.getTime())?new Date():d;
@@ -3837,7 +3871,7 @@ function toggleSearch(){
 function chooseSearchMode(mode){
   if(mode!==false&&mode!=='normal'&&mode!=='deep')return;
   if(mode&&(loading||importBusy||typeof workResearchJob!=='undefined'&&workResearchJob)){rdToast('请等当前任务完成后再选择搜索🍑');return}
-  if(mode&&!$('tavilyKey').value.trim()){rdToast('请先在全局设置中填写 Tavily Key 🔍');return}
+  if(mode){const scfg=getActiveSearchConfig();if(!scfg.ready){rdToast(scfg.error);return}}
   if(!mode)clearSearchSelection();
   else{searchMode=mode;searchSelection={mode,convId:curConv()?.id||null,requestedAt:Date.now(),trigger:'manual_menu'};updateSearchUI()}
   closeSearchOptions();
@@ -3896,26 +3930,92 @@ function searchUrl(value){
     u.searchParams.sort();return u.href;
   }catch(e){return null}
 }
+// ========== v7.11: 三引擎统一搜索适配（Tavily / Exa / OpenRouter 内置联网） ==========
+function getGlobalSearchEngine(){
+  const v=$('searchEngine')?.value||'tavily';
+  return ['tavily','exa','openrouter'].includes(v)?v:'tavily';
+}
+function getActiveSearchConfig(overrideEngine){
+  const engine=['tavily','exa','openrouter'].includes(overrideEngine)?overrideEngine:getGlobalSearchEngine();
+  if(engine==='exa'){
+    const key=($('exaKey')?.value||'').trim();
+    return {engine,key,ready:!!key,error:key?'':'请先在全局设置中填写 Exa 搜索 Key ✨'};
+  }
+  if(engine==='openrouter'){
+    const key=($('apiKey')?.value||'').trim();
+    return {engine,key,ready:!!key,error:key?'':'请先在全局设置中填写 OpenRouter API Key 🌐'};
+  }
+  const key=($('tavilyKey')?.value||'').trim();
+  return {engine:'tavily',key,ready:!!key,error:key?'':'请先在全局设置中填写 Tavily 搜索 Key 🔍'};
+}
+function parseExaRawResults(data,maxResults){
+  const list=Array.isArray(data?.results)?data.results.slice(0,maxResults):[];
+  return list.map(r=>{
+    const hi=Array.isArray(r?.highlights)?r.highlights.filter(Boolean).join('\n'):'';
+    const txt=typeof r?.text==='string'?r.text:'';
+    return {url:r?.url,title:r?.title||r?.url||'',content:hi||txt,raw_content:txt||hi,published_date:r?.publishedDate||r?.published_date||''};
+  });
+}
+function parseOpenRouterWebRawResults(data,maxResults){
+  const msg=data?.choices?.[0]?.message||{};
+  const anns=Array.isArray(msg.annotations)?msg.annotations:[];
+  const fallbackText=typeof msg.content==='string'?msg.content.trim():'';
+  const out=[],seen=new Set();
+  for(const a of anns){
+    if(a?.type!=='url_citation')continue;
+    const u=a.url_citation?.url||a.url||'';
+    if(!u||seen.has(u))continue;
+    seen.add(u);
+    const title=a.url_citation?.title||a.title||u;
+    const excerpt=a.url_citation?.content||a.content||fallbackText;
+    out.push({url:u,title,content:excerpt,raw_content:excerpt,published_date:''});
+    if(out.length>=maxResults)break;
+  }
+  return out;
+}
 async function searchOne(item,tk,maxResults){
   if(vacationOn)return {...item,results:[],error:'度假暂停',attempted:false};
-  const ctrl=new AbortController();const timer=setTimeout(()=>ctrl.abort(),15000);
+  const scfg=(tk&&typeof tk==='object')?tk:{engine:getGlobalSearchEngine(),key:tk};
+  const ctrl=new AbortController();const timer=setTimeout(()=>ctrl.abort(),scfg.engine==='openrouter'?25000:15000);
   try{
-    const r=await apiFetch('https://api.tavily.com/search',{
-      method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({api_key:tk,query:item.query,search_depth:'basic',auto_parameters:false,
-        max_results:maxResults,include_answer:false,include_published_date:true,
-        exclude_domains:['zh-min-nan.wikipedia.org','zh-yue.wikipedia.org','wuu.wikipedia.org']}),signal:ctrl.signal
-    });
-    if(!r.ok)return {...item,results:[],error:'HTTP '+r.status,attempted:true};
-    const d=await r.json();
-    if(!Array.isArray(d.results))return {...item,results:[],error:'结果格式异常',attempted:true};
-    const results=d.results.slice(0,maxResults).map(raw=>{
+    let rawList=[];
+    if(scfg.engine==='exa'){
+      const r=await apiFetch('https://api.exa.ai/search',{
+        method:'POST',headers:{'Content-Type':'application/json','x-api-key':scfg.key},
+        body:JSON.stringify({query:item.query,type:'auto',numResults:maxResults,
+          excludeDomains:['zh-min-nan.wikipedia.org','zh-yue.wikipedia.org','wuu.wikipedia.org'],
+          contents:{text:{maxCharacters:1200},highlights:{maxCharacters:1000}}}),signal:ctrl.signal
+      });
+      if(!r.ok)return {...item,results:[],error:'Exa HTTP '+r.status,attempted:true};
+      rawList=parseExaRawResults(await r.json(),maxResults);
+    }else if(scfg.engine==='openrouter'){
+      const planM=getPlannerModelId(curConv()).modelId||(curConv()?.model||gModel)?.id||'google/gemini-2.5-flash-lite';
+      const r=await apiFetch('https://openrouter.ai/api/v1/chat/completions',{
+        method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+scfg.key,'HTTP-Referer':location.href,'X-Title':'PeachiStation'},
+        body:JSON.stringify({model:planM,messages:[{role:'user',content:'请联网检索并简明列出与以下查询最相关的网页事实要点（不要编造）：'+item.query}],
+          plugins:[{id:'web',max_results:maxResults}],max_tokens:900,temperature:0.1}),signal:ctrl.signal
+      });
+      if(!r.ok)return {...item,results:[],error:'OpenRouter联网 HTTP '+r.status,attempted:true};
+      rawList=parseOpenRouterWebRawResults(await r.json(),maxResults);
+    }else{
+      const r=await apiFetch('https://api.tavily.com/search',{
+        method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({api_key:scfg.key,query:item.query,search_depth:'basic',auto_parameters:false,
+          max_results:maxResults,include_answer:false,include_published_date:true,
+          exclude_domains:['zh-min-nan.wikipedia.org','zh-yue.wikipedia.org','wuu.wikipedia.org']}),signal:ctrl.signal
+      });
+      if(!r.ok)return {...item,results:[],error:'HTTP '+r.status,attempted:true};
+      const d=await r.json();
+      if(!Array.isArray(d.results))return {...item,results:[],error:'结果格式异常',attempted:true};
+      rawList=d.results.slice(0,maxResults);
+    }
+    const results=rawList.map(raw=>{
       const url=searchUrl(raw?.url),content=searchString(raw?.content,900);
       if(!url||!content)return null;
       return {title:searchString(raw.title,160)||url,url,content,date:searchString(raw.published_date,80)};
     }).filter(Boolean);
     return {...item,results,attempted:true};
-  }catch(e){return {...item,results:[],attempted:true,error:e.isVacation||vacationOn?'度假暂停':e.name==='AbortError'?'超时':'网络或结果解析失败'}}
+  }catch(e){return {...item,results:[],attempted:true,error:e.isVacation||vacationOn?'度假暂停':e.name==='AbortError'?'超时':(scfg.engine==='exa'?'Exa 网络/跨域受限，可切回 Tavily 或 OpenRouter 联网':'网络或结果解析失败')}}
   finally{clearTimeout(timer)}
 }
 function combineSearchResults(results,mode,planObj={}){
@@ -3975,11 +4075,11 @@ async function runSearchBatch(queries,tk,maxResults,toastPrefix,round=1){
   return results;
 }
 async function runSearchPlan(planObj,mode){
-  const tk=$('tavilyKey').value.trim();if(vacationOn||!tk)return null;
+  const scfg=getActiveSearchConfig();if(vacationOn||!scfg.ready)return null;
   const limit=mode==='deep'?10:6;
   const plan=planObj.queries.slice(0,limit);
   if(!plan.length)return {text:'',sources:[],mode,resolvedTopic:planObj.resolvedTopic||null,planNote:planObj.note||'未能生成有效检索词。',queryDetails:[]};
-  const results=await runSearchBatch(plan,tk,mode==='deep'?3:4,mode==='deep'?'🔮 检索进度':'🔍 检索进度',1);
+  const results=await runSearchBatch(plan,scfg,mode==='deep'?3:4,mode==='deep'?'🔮 检索进度':'🔍 检索进度',1);
   if(vacationOn)return null;
   const result=combineSearchResults(results,mode,planObj);
   if(result)return result;
@@ -4188,7 +4288,7 @@ ${guide}
 }
 
 async function normalSearch(userQuery,c){
-  if(vacationOn||!$('tavilyKey').value.trim())return null;
+  if(vacationOn||!getActiveSearchConfig().ready)return null;
   try{
     if($('copyToast'))$('copyToast').textContent='🔍 正在规划多语言检索…';
     const plan=await generateSearchPlan(userQuery,c,{mode:'normal',maxQueries:6});
@@ -4205,8 +4305,8 @@ async function normalSearch(userQuery,c){
 }
 
 async function deepSearch(userQuery,c){
-  const tk=$('tavilyKey').value.trim();
-  if(vacationOn||!tk)return null;
+  const scfg=getActiveSearchConfig();
+  if(vacationOn||!scfg.ready)return null;
   try{
     if($('copyToast'))$('copyToast').textContent='🔮 第1轮探路规划中…';
     const r1Plan=await generateSearchPlan(userQuery,c,{mode:'deep_r1',maxQueries:4});
@@ -4215,7 +4315,7 @@ async function deepSearch(userQuery,c){
       return {text:'',sources:[],mode:'deep',resolvedTopic:r1Plan.resolvedTopic||null,intentType:r1Plan.intentType||'general',planNote:r1Plan.note||'未能确定搜索对象。',queryDetails:[]};
     }
     if($('copyToast'))$('copyToast').textContent='🔮 第1轮探路（'+r1Plan.queries.length+'条）…';
-    const r1Results=await runSearchBatch(r1Plan.queries,tk,4,'🔮 第1轮探路',1);
+    const r1Results=await runSearchBatch(r1Plan.queries,scfg,4,'🔮 第1轮探路',1);
     if(vacationOn)return null;
 
     let allResults=[...r1Results];
@@ -4229,7 +4329,7 @@ async function deepSearch(userQuery,c){
       r2Note=r2Plan.note||'';
       if(!vacationOn&&r2Plan.queries.length){
         if($('copyToast'))$('copyToast').textContent='🔮 第2轮精准追搜（'+r2Plan.queries.length+'条）…';
-        const r2Results=await runSearchBatch(r2Plan.queries,tk,3,'🔮 第2轮深挖',2);
+        const r2Results=await runSearchBatch(r2Plan.queries,scfg,3,'🔮 第2轮深挖',2);
         if(vacationOn)return null;
         allResults=allResults.concat(r2Results);
       }
@@ -4441,7 +4541,7 @@ function checkConvLength(c){
   const c=$('stars');for(let i=0;i<50;i++){const s=document.createElement('div');s.className='star';s.style.cssText=`left:${Math.random()*100}%;top:${Math.random()*100}%;width:${Math.random()*2+1}px;height:${Math.random()*2+1}px;animation-delay:${Math.random()*3}s;animation-duration:${Math.random()*2+2}s`;c.appendChild(s)}
   try{
     const g=JSON.parse(localStorage.getItem('ps3_g')||'{}');
-    if(g.k)$('apiKey').value=g.k;if(g.tk)$('tavilyKey').value=g.tk;if(g.ghk&&$('ghKey'))$('ghKey').value=g.ghk;if(g.bmk&&$('bmapKey'))$('bmapKey').value=g.bmk;if(g.amk&&$('amapKey'))$('amapKey').value=g.amk;if(g.ams&&$('amapSec'))$('amapSec').value=g.ams;if(g.sp)$('sys').value=g.sp;
+    if(g.k)$('apiKey').value=g.k;if(g.tk)$('tavilyKey').value=g.tk;if(g.ek&&$('exaKey'))$('exaKey').value=g.ek;if(g.se&&$('searchEngine')&&['tavily','exa','openrouter'].includes(g.se))$('searchEngine').value=g.se;if(typeof g.wrm==='string')wrCustomModelId=g.wrm;if(g.ghk&&$('ghKey'))$('ghKey').value=g.ghk;if(g.bmk&&$('bmapKey'))$('bmapKey').value=g.bmk;if(g.amk&&$('amapKey'))$('amapKey').value=g.amk;if(g.ams&&$('amapSec'))$('amapSec').value=g.ams;if(g.sp)$('sys').value=g.sp;
     if(g.m){gModel=g.m;$('mBtnN').textContent=g.m.name||g.m.id}
     if(g.p){gParams={ctxTurns:50,...g.p};
       // v6.3 fix: ctxTurns用??而不是||，0代表"全部"不能被覆盖
@@ -4509,7 +4609,7 @@ function checkConvLength(c){
   });
   // v6.9: 对话数据加载完成后再做首次问候检查
   appReady=true;
-  for(const id of ['apiKey','tavilyKey','ghKey','bmapKey','amapKey','amapSec'])if($(id))$(id).addEventListener('input',saveGlobal);
+  for(const id of ['apiKey','tavilyKey','exaKey','ghKey','bmapKey','amapKey','amapSec'])if($(id))$(id).addEventListener('input',saveGlobal);
   setTimeout(checkGreetingOnReturn,800);
 })();
 
@@ -4532,7 +4632,7 @@ async function loadM(){
   allM=(d.data||[]).map(m=>({id:m.id,name:m.name||m.id,pp:parseFloat(m.pricing?.prompt||0),cp:parseFloat(m.pricing?.completion||0),ctx:m.context_length||0,free:parseFloat(m.pricing?.prompt||0)===0&&parseFloat(m.pricing?.completion||0)===0,architecture:m.architecture||null})).sort((a,b)=>a.name.localeCompare(b.name));mLoaded=true;filterM()}catch(e){$('moL').innerHTML=(e.isVacation||(vacationOn&&e.name==='AbortError'))?'<div class="mo-loading">🏖️ 度假中～模型列表等度假结束再加载🍑🧃✨</div>':'<div class="mo-loading">加载失败 😣</div>'}
 }
 function filterM(){
-  const q=$('moInp').value.toLowerCase().trim();const cur=moTarget==='sumModel'?(sumModelSettings.id?{id:sumModelSettings.id}:null):moTarget==='conv'?curModel():gModel;
+  const q=$('moInp').value.toLowerCase().trim();const cur=moTarget==='sumModel'?(sumModelSettings.id?{id:sumModelSettings.id}:null):moTarget==='wrModel'?(wrCustomModelId?{id:wrCustomModelId}:null):moTarget==='conv'?curModel():gModel;
   let list=allM;if(q)list=allM.filter(m=>m.id.toLowerCase().includes(q)||m.name.toLowerCase().includes(q));
   const show=list.slice(0,50);const el=$('moL');el.innerHTML=show.length?'':'<div class="mo-loading">没有找到</div>';
   show.forEach(m=>{
@@ -4540,7 +4640,7 @@ function filterM(){
     const pr=m.free?'<span class="mo-free">🆓 免费</span>':`$${(m.pp*1e6).toFixed(2)} / $${(m.cp*1e6).toFixed(2)} per 1M`;
     const cx=m.ctx?(m.ctx>=1e6?`${(m.ctx/1e6).toFixed(0)}M`:m.ctx>=1e3?`${(m.ctx/1e3).toFixed(0)}K`:m.ctx)+' ctx':'';
     d.innerHTML=`<div class="mo-name">${esc(m.name)}</div><div class="mo-meta">${pr}<span>${cx}</span></div>`;
-    d.onclick=()=>{if(moTarget==='sumModel'){sumModelSettings.id=m.id;$('sumMBtnN').textContent=m.name;saveSumModelSetting()}else if(moTarget==='conv'){const c=curConv();if(c){c.model=m;saveConv(c);$('convModelN').textContent=m.name;updateHeader()}}else{gModel=m;$('mBtnN').textContent=m.name;saveGlobal()}closeMO()};
+    d.onclick=()=>{if(moTarget==='sumModel'){sumModelSettings.id=m.id;$('sumMBtnN').textContent=m.name;saveSumModelSetting()}else if(moTarget==='wrModel'){if(typeof wrPickCustomModel==='function')wrPickCustomModel(m)}else if(moTarget==='conv'){const c=curConv();if(c){c.model=m;saveConv(c);$('convModelN').textContent=m.name;updateHeader()}}else{gModel=m;$('mBtnN').textContent=m.name;saveGlobal()}closeMO()};
     el.appendChild(d);
   });
   if(list.length>50){const x=document.createElement('div');x.className='mo-loading';x.textContent=`还有 ${list.length-50} 个`;el.appendChild(x)}
@@ -4849,7 +4949,9 @@ function doExportAll(includeKeys){
       greeting:greetingSettings,
       imgSlim:imgSlimOn,
       vacation:{on:vacationOn},
-      ...(includeKeys?{tavilyKey:$('tavilyKey').value,ghKey:$('ghKey')?.value||'',bmapKey:$('bmapKey')?.value||'',amapKey:$('amapKey')?.value||'',amapSec:$('amapSec')?.value||''}:{})
+      searchEngine:$('searchEngine')?.value||'tavily',
+      wrCustomModel:typeof wrCustomModelId==='string'?wrCustomModelId:'',
+      ...(includeKeys?{tavilyKey:$('tavilyKey').value,exaKey:$('exaKey')?.value||'',ghKey:$('ghKey')?.value||'',bmapKey:$('bmapKey')?.value||'',amapKey:$('amapKey')?.value||'',amapSec:$('amapSec')?.value||''}:{})
     },
     ...(includeKeys?{apiKey:$('apiKey').value}:{}),
     memory:readMemoryForm(),
@@ -5984,9 +6086,10 @@ function buildFullImportWrites(d){
   const stringList=(v,label)=>{if(v!=null&&(!Array.isArray(v)||v.some(x=>typeof x!=='string')))throw Error(label+'应为文字列表')};
   const topics=rows=>{const ids=new Set();for(const t of list(rows,'主题记忆')){if(typeof t.id!=='string'||!t.id||ids.has(t.id))throw Error('主题记忆 ID 无效或重复');ids.add(t.id);stringList(t.tags,'记忆标签');fields(t,['content','category','tier'],'主题记忆')}};
   const g=d.global===undefined?{}:obj(d.global,'设置');
-  const settings={k:$('apiKey').value,tk:$('tavilyKey').value,ghk:$('ghKey')?.value||'',bmk:$('bmapKey')?.value||'',amk:$('amapKey')?.value||'',ams:$('amapSec')?.value||'',sp:$('sys').value,m:gModel,p:gParams};
+  const settings={k:$('apiKey').value,tk:$('tavilyKey').value,ek:$('exaKey')?.value||'',se:$('searchEngine')?.value||'tavily',wrm:typeof wrCustomModelId==='string'?wrCustomModelId:'',ghk:$('ghKey')?.value||'',bmk:$('bmapKey')?.value||'',amk:$('amapKey')?.value||'',ams:$('amapSec')?.value||'',sp:$('sys').value,m:gModel,p:gParams};
   if('apiKey' in d)settings.k=d.apiKey;
-  for(const [from,to] of Object.entries({systemPrompt:'sp',model:'m',tavilyKey:'tk',ghKey:'ghk',bmapKey:'bmk',amapKey:'amk',amapSec:'ams'}))if(from in g)settings[to]=g[from];
+  for(const [from,to] of Object.entries({systemPrompt:'sp',model:'m',tavilyKey:'tk',exaKey:'ek',searchEngine:'se',wrCustomModel:'wrm',ghKey:'ghk',bmapKey:'bmk',amapKey:'amk',amapSec:'ams'}))if(from in g)settings[to]=g[from];
+    if(!['tavily','exa','openrouter'].includes(settings.se))settings.se='tavily';
   if('params' in g){
     const p={...gParams,...obj(g.params,'模型参数')};
     if(p.ctxTurns==null)p.ctxTurns=10;
@@ -12059,8 +12162,9 @@ getAnniContext=function(now=Date.now()){
 };
 
 // BEGIN BUNDLED WORK RESEARCH
-// 书影深查 v7.9.11：按需运行；适配 Gemini Flash / GLM 等高性价比小模型；原始资料是证据，暗盒正文是带出处的中文整理。
+// 书影深查 v7.11：按需运行；支持弹窗内自选整理模型与三引擎检索（Tavily / Exa / OpenRouter联网）；原始资料是证据，暗盒正文是带出处的中文整理。
 let workResearchJob=null;
+let wrCustomModelId=''; // 记住书影深查里自选的整理模型 ID
 let workResearchDraft=null; // 暂存本轮已搜到的网页与核对身份，整理失败时可0搜索费重试
 const WR_SECTIONS={premise:'背景与开端',characters:'人物与关系',timeline:'事件顺序',trick:'核心诡计与反转',ending:'结局',conflicts:'来源分歧与不确定处'};
 const WR_ANTHOLOGY_RE=/短篇集|短篇小说集|短篇合集|连作短篇|短篇选|故事集|选集|anthology/i;
@@ -12098,6 +12202,44 @@ function wrBusy(on){
   const cBtn=$('wrCancel');if(cBtn)cBtn.hidden=!on;
   if(typeof wrUpdateRetryBtn==='function')wrUpdateRetryBtn();
 }
+function wrEngineLabel(eng){
+  return eng==='exa'?'Exa':eng==='openrouter'?'OpenRouter 内置联网':'Tavily';
+}
+function wrResolveModel(conv){
+  const mode=$('wrModelMode')?.value||'summary';
+  if(mode==='conv'){
+    const mid=(conv?.model||gModel)?.id||'';
+    return mid?{modelId:mid,label:(findModelName(mid)||mid)+'（当前对话模型）',error:''}:{modelId:'',label:'',error:'当前对话还没有选择模型，请先选择模型。'};
+  }
+  if(mode==='custom'){
+    const mid=(wrCustomModelId||'').trim();
+    return mid?{modelId:mid,label:(findModelName(mid)||mid)+'（书影深查自选）',error:''}:{modelId:'',label:'',error:'请先点击下方按钮选择一个整理模型。'};
+  }
+  const {modelId,error}=getPlannerModelId(conv);
+  return {modelId,label:(findModelName(modelId)||modelId)+(sumModelSettings.on?'（全局摘要模型）':'（跟随当前对话）'),error};
+}
+function wrUpdateModelUI(){
+  const mode=$('wrModelMode')?.value||'summary';
+  const row=$('wrModelPickRow');
+  if(row)row.hidden=mode!=='custom';
+  const btnN=$('wrModelBtnN');
+  if(btnN)btnN.textContent=wrCustomModelId?(findModelName(wrCustomModelId)||wrCustomModelId):'点击搜索并选择模型…';
+  const c=curConv();
+  const {label,error}=wrResolveModel(c);
+  const engSel=$('wrEngine')?.value||'inherit';
+  const effEng=engSel==='inherit'?getGlobalSearchEngine():engSel;
+  const inhOpt=$('wrEngine')?.querySelector('option[value="inherit"]');
+  if(inhOpt)inhOpt.textContent='跟随全局设置（当前：'+wrEngineLabel(getGlobalSearchEngine())+'）';
+  if($('wrModel'))$('wrModel').textContent=error||('整理模型：'+label+' · 引擎：'+wrEngineLabel(effEng));
+}
+function wrOnModelModeChange(){wrUpdateModelUI()}
+function wrPickCustomModel(m){
+  if(!m||!m.id)return;
+  wrCustomModelId=m.id;
+  if($('wrModelMode'))$('wrModelMode').value='custom';
+  saveGlobal();
+  wrUpdateModelUI();
+}
 function openWorkResearch(domain,id){
   clearSearchSelection();closeSearchOptions();
   $('vaultViewOv')?.classList.remove('active');
@@ -12112,8 +12254,9 @@ function openWorkResearch(domain,id){
   const hit=$('wrDomain').value==='reading'?match.readingHits[0]:match.mediaHits[0];
   if(hit)$('wrTarget').value=hit.id;
   if((domain==='reading'||domain==='media')&&id){$('wrDomain').value=domain;wrLoadTargets();$('wrTarget').value=id}
-  const {modelId,error}=getPlannerModelId(c);
-  $('wrModel').textContent=error||'整理模型：'+(findModelName(modelId)||modelId)+(sumModelSettings.on?'（指定摘要模型）':'（跟随当前对话；可在设置中指定小模型）');
+  if($('wrEngine'))$('wrEngine').value='inherit';
+  if($('wrModelMode')&&!$('wrModelMode').value)$('wrModelMode').value='summary';
+  wrUpdateModelUI();
   wrStatus(c?.private?'当前为隐私小屋，请切换到普通对话后使用书影深查。':'选择作品后开始。完成情况会显示在这里，剧情正文不会展开。');
   wrBusy(false);
 }
@@ -12169,8 +12312,8 @@ async function wrFetchJSON(job,url,body,isModel,opts={}){
   const ctrl=new AbortController();job.controllers.add(ctrl);
   const timer=setTimeout(()=>ctrl.abort(),isModel?75000:30000);
   try{
-    const headers={'Content-Type':'application/json'};
-    if(isModel){headers.Authorization='Bearer '+job.apiKey;headers['HTTP-Referer']=location.href;headers['X-Title']='PeachiStation'}
+    const headers={'Content-Type':'application/json',...(opts.headers||{})};
+    if(isModel||opts.useOpenRouter){headers.Authorization='Bearer '+job.apiKey;headers['HTTP-Referer']=location.href;headers['X-Title']='PeachiStation'}
     const response=await apiFetch(url,{method:'POST',headers,body:JSON.stringify(body),signal:ctrl.signal});
     if(!response.ok){
       // 若供应商不支持 reasoning 或 response_format 返回 400，自动剥离可选参数重试一次，不额外计次
@@ -12260,17 +12403,36 @@ async function wrSearchBatch(job,queries,round){
       wrCheck(job);const item=queries[cursor++];
       const entry={...item,round,count:0,error:'',attempted:true};job.trace.push(entry);
       try{
-        const data=await wrFetchJSON(job,'https://api.tavily.com/search',{
-          api_key:job.searchKey,query:item.query,search_depth:round===1?'basic':'advanced',
-          auto_parameters:false,max_results:4,chunks_per_source:3,include_answer:false,
-          include_raw_content:'text',include_published_date:true,language:item.lang
-        },false);
-        for(const r of Array.isArray(data.results)?data.results.slice(0,4):[]){
+        let rawResults=[];
+        if(job.searchEngine==='exa'){
+          const data=await wrFetchJSON(job,'https://api.exa.ai/search',{
+            query:item.query,type:'auto',numResults:4,
+            excludeDomains:['zh-min-nan.wikipedia.org','zh-yue.wikipedia.org','wuu.wikipedia.org'],
+            contents:{text:{maxCharacters:round===1?2400:4800},highlights:{maxCharacters:1600}}
+          },false,{headers:{'x-api-key':job.searchKey}});
+          rawResults=parseExaRawResults(data,4);
+        }else if(job.searchEngine==='openrouter'){
+          const data=await wrFetchJSON(job,'https://openrouter.ai/api/v1/chat/completions',{
+            model:job.modelId,
+            messages:[{role:'user',content:'请联网检索并列出与以下查询最相关的网页事实要点（保持原语言或中文，简明准确，不要编造）：'+item.query}],
+            plugins:[{id:'web',max_results:4}],
+            max_tokens:1200,temperature:0.1,...wrReasoningOpt(job.modelId,'plan')
+          },false,{useOpenRouter:true});
+          rawResults=parseOpenRouterWebRawResults(data,4);
+        }else{
+          const data=await wrFetchJSON(job,'https://api.tavily.com/search',{
+            api_key:job.searchKey,query:item.query,search_depth:round===1?'basic':'advanced',
+            auto_parameters:false,max_results:4,chunks_per_source:3,include_answer:false,
+            include_raw_content:'text',include_published_date:true,language:item.lang
+          },false);
+          rawResults=Array.isArray(data.results)?data.results.slice(0,4):[];
+        }
+        for(const r of rawResults){
           const url=searchUrl(r?.url);if(!url)continue;
           const snippet=wrText(r.content,1800),raw=wrText(r.raw_content,120000);
           const room=Math.max(0,WR_LIMITS.sourceChars-snippet.length);
           const pieces=raw.length<=room?raw:[unicodeSlice(raw,0,Math.floor(room/3)),unicodeSlice(raw,Math.floor(raw.length/2),Math.floor(raw.length/2)+Math.floor(room/3)),unicodeSlice(raw,Math.max(0,raw.length-Math.floor(room/3)))].join('\n[网页节选]\n');
-          const content=(snippet+'\n'+pieces).trim();if(!content)continue;
+          const content=(snippet+(pieces&&pieces!==snippet?'\n'+pieces:'')).trim();if(!content)continue;
           entry.count++;
           const old=job.pool.find(x=>x.url===url);
           if(old){
@@ -12530,10 +12692,14 @@ async function startWorkResearch(reuseDraft=false){
   if(vacationOn){wrStatus('度假模式中，外部请求已暂停。');return}
   if(importBusy||loading){wrStatus('请等当前对话或导入完成后再开始。');return}
   const c=curConv();if(c?.private){wrStatus('隐私小屋不向公共书架写入研究资料，请先切换到普通对话。');return}
-  const {modelId,error}=getPlannerModelId(c);
+  const {modelId,error}=wrResolveModel(c);
   if(error){wrStatus(error);return}
-  const apiKey=$('apiKey').value.trim(),searchKey=$('tavilyKey').value.trim();
-  if(!apiKey||(!reuseDraft&&!searchKey)){wrStatus('请先在设置中填写模型 API Key 和 Tavily 搜索 Key。');return}
+  const apiKey=$('apiKey').value.trim();
+  const engSel=$('wrEngine')?.value||'inherit';
+  const scfg=getActiveSearchConfig(engSel==='inherit'?null:engSel);
+  if(!apiKey){wrStatus('请先在设置中填写 OpenRouter API Key。');return}
+  if(!reuseDraft&&!scfg.ready){wrStatus(scfg.error||'请先在设置中配置搜索引擎 Key。');return}
+  const searchKey=scfg.key,searchEngine=scfg.engine;
   const domain=$('wrDomain').value==='reading'?'reading':'media';
   const newTitle=wrText($('wrNewTitle').value,160),target=newTitle?null:getVaultTarget(domain,$('wrTarget').value);
   const title=newTitle||target?.title;
@@ -12547,7 +12713,7 @@ async function startWorkResearch(reuseDraft=false){
   if(reuseDraft&&!canReuse){wrStatus('没有匹配的可重用草稿，未发起搜索。请重新选择原作品，或明确点击开始深查。');return}
   if(target?.plotVault?.text&&!jobAppendRequested()&&!confirm(`《${title}》已有暗盒。新资料整理成功后将替换现有暗盒；失败或取消时保留原内容。继续吗？`))return;
   const job={domain,kind:domain==='reading'?'book':'media',mediaKind:target?.kind||($('wrMediaKind').value==='tv'?'tv':'movie'),title,targetId:target?.id||'',snapshot:JSON.stringify(target?.plotVault||null),
-    hint:wrText($('wrHint').value,300),note:wrText(target?.note,300),isAnthology:!!$('wrAnthology')?.checked,appendMerge:!!$('wrAppendMerge')?.checked,creator:target?.author||target?.creator||'',modelId,apiKey,searchKey,epoch:vaultEpoch,
+    hint:wrText($('wrHint').value,300),note:wrText(target?.note,300),isAnthology:!!$('wrAnthology')?.checked,appendMerge:!!$('wrAppendMerge')?.checked,creator:target?.author||target?.creator||'',modelId,apiKey,searchKey,searchEngine,epoch:vaultEpoch,
     searches:0,models:0,queries:new Set(),trace:[],pool:[],controllers:new Set(),cancelled:false};
   workResearchJob=job;wrBusy(true);
   clearSearchSelection();

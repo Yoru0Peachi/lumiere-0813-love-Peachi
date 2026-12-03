@@ -2175,6 +2175,7 @@ let deferredSaveAll=false;const deferredSaveConvs=new Set();
 let gParams={temp:0.7,topP:1.0,maxTok:4096,ctxTurns:10},gModel=null;
 let cacheSettings={on:true,ttl:'1h'};
 let sumModelSettings={on:false,id:''}; // v6.5: 摘要模型分离
+var wrCustomModelId=''; // v7.11.5: 顶部声明，彻底杜绝INIT前TDZ异常
 let arcInjectMode=false; // v6.5: 档案馆本轮注入
 let arcFormExtra={}; // v6.5: 新分类的额外字段
 // Session ID helper: per-conversation for stable cache routing
@@ -3654,7 +3655,7 @@ function pickLastSpokenConv(list){
 }
 
 // ========== v6.9: 版本号唯一来源 ==========
-const APP_VERSION='v7.11.3'; // v7.6.4/v7.8.4跳过不用，屁桃星没有'4'🍑
+const APP_VERSION='v7.11.5'; // v7.6.4/v7.8.4/v7.11.4跳过不用，屁桃星没有'4'🍑
 function localDateStr(ts){
   const d=ts==null?new Date():new Date(ts);
   const dt=Number.isNaN(d.getTime())?new Date():d;
@@ -4576,7 +4577,7 @@ function checkConvLength(c){
   const c=$('stars');for(let i=0;i<50;i++){const s=document.createElement('div');s.className='star';s.style.cssText=`left:${Math.random()*100}%;top:${Math.random()*100}%;width:${Math.random()*2+1}px;height:${Math.random()*2+1}px;animation-delay:${Math.random()*3}s;animation-duration:${Math.random()*2+2}s`;c.appendChild(s)}
   try{
     const g=JSON.parse(localStorage.getItem('ps3_g')||'{}');
-    if(g.k)$('apiKey').value=g.k;if(g.tk)$('tavilyKey').value=g.tk;if(g.ek&&$('exaKey'))$('exaKey').value=g.ek;if(g.se&&$('searchEngine')&&['tavily','exa','openrouter'].includes(g.se))$('searchEngine').value=g.se;if(typeof g.wrm==='string')wrCustomModelId=g.wrm;if(g.ghk&&$('ghKey'))$('ghKey').value=g.ghk;if(g.bmk&&$('bmapKey'))$('bmapKey').value=g.bmk;if(g.amk&&$('amapKey'))$('amapKey').value=g.amk;if(g.ams&&$('amapSec'))$('amapSec').value=g.ams;if(g.sp)$('sys').value=g.sp;
+    if(g.k)$('apiKey').value=g.k;if(g.tk)$('tavilyKey').value=g.tk;if(g.ek&&$('exaKey'))$('exaKey').value=g.ek;if(g.se&&$('searchEngine')&&['tavily','exa','openrouter'].includes(g.se))$('searchEngine').value=g.se;if(g.ghk&&$('ghKey'))$('ghKey').value=g.ghk;if(g.bmk&&$('bmapKey'))$('bmapKey').value=g.bmk;if(g.amk&&$('amapKey'))$('amapKey').value=g.amk;if(g.ams&&$('amapSec'))$('amapSec').value=g.ams;if(g.sp)$('sys').value=g.sp;if(typeof g.wrm==='string')wrCustomModelId=g.wrm;
     if(g.m){gModel=g.m;$('mBtnN').textContent=g.m.name||g.m.id}
     if(g.p){gParams={ctxTurns:50,...g.p};
       // v6.3 fix: ctxTurns用??而不是||，0代表"全部"不能被覆盖
@@ -12199,7 +12200,7 @@ getAnniContext=function(now=Date.now()){
 // BEGIN BUNDLED WORK RESEARCH
 // 书影深查 v7.11.2：按需运行；支持自选整理模型与三引擎检索，搜到周边线索也会兜底存入暗盒，不白花搜索费。
 let workResearchJob=null;
-let wrCustomModelId=''; // 记住书影深查里自选的整理模型 ID
+var wrCustomModelId=typeof wrCustomModelId==='string'?wrCustomModelId:''; // v7.11.5 fix: var提升避免INIT阶段TDZ中断加载系统提示词
 let workResearchDraft=null; // 暂存本轮已搜到的网页与核对身份，整理失败时可0搜索费重试
 const WR_SECTIONS={premise:'背景与开端',characters:'人物与关系',timeline:'事件顺序',trick:'核心诡计与反转',ending:'结局',conflicts:'来源分歧与不确定处'};
 const WR_ANTHOLOGY_RE=/短篇集|短篇小说集|短篇合集|连作短篇|短篇选|故事集|选集|anthology/i;

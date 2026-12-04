@@ -3005,10 +3005,7 @@ function dismissMemProp(){
 // ========== SUMMARY ==========
 let sumText='';
 function closeSummary(){$('sumOv').classList.remove('active')}
-async function copySummary(){
-  try{await navigator.clipboard.writeText(sumText)}catch(e){const ta=document.createElement('textarea');ta.value=sumText;ta.style.cssText='position:fixed;opacity:0';document.body.appendChild(ta);ta.select();document.execCommand('copy');document.body.removeChild(ta)}
-  const toast=$('copyToast');toast.classList.add('show');setTimeout(()=>toast.classList.remove('show'),1500);
-}
+async function copySummary(){return copyWithFeedback(sumText,'📋 已复制摘要 🍑')}
 
 // ========== v6.8: CONTEXT PREVIEW ==========
 function estimateTokens(text){
@@ -3655,7 +3652,7 @@ function pickLastSpokenConv(list){
 }
 
 // ========== v6.9: 版本号唯一来源 ==========
-const APP_VERSION='v7.11.6'; // v7.6.4/v7.8.4/v7.11.4跳过不用，屁桃星没有'4'🍑
+const APP_VERSION='v7.11.7'; // v7.6.4/v7.8.4/v7.11.4跳过不用，屁桃星没有'4'🍑
 function localDateStr(ts){
   const d=ts==null?new Date():new Date(ts);
   const dt=Number.isNaN(d.getTime())?new Date():d;
@@ -4083,7 +4080,7 @@ async function searchOne(item,tk,maxResults){
       return {title:searchString(raw.title,160)||url,url,content,date:searchString(raw.published_date,80),evidenceKind:raw.evidenceKind||'web_excerpt'};
     }).filter(Boolean);
     return {...item,results,attempted:true};
-  }catch(e){return {...item,results:[],attempted:true,error:e.isVacation||vacationOn?'度假暂停':e.name==='AbortError'?'超时':(scfg.engine==='exa'?'Exa 网络/跨域受限，可切回 Tavily 或 OpenRouter 联网':'网络或结果解析失败')}}
+  }catch(e){return {...item,results:[],attempted:true,error:e.isVacation||vacationOn?'度假暂停':e.name==='AbortError'?'超时':(scfg.engine==='exa'?(e.name==='SyntaxError'?'Exa 返回内容解析失败':'Exa 请求未完成：可能是网络或跨域限制，无法据此判断余额；可切回 Tavily 或 OpenRouter 联网'):'网络或结果解析失败')}}
   finally{clearTimeout(timer)}
 }
 function combineSearchResults(results,mode,planObj={}){
@@ -5834,10 +5831,35 @@ async function saveEdit(){
   lastErr='';lastDiag=null;loading=true;showStopBtn();render();
   await callApi(c,null);loading=false;hideStopBtn();render();
 }
+// v7.11.7: Always replace shared toast text and verify clipboard success.
+async function copyWithFeedback(text,successText='📋 已复制到剪贴板 🍑'){
+  let ok=false;
+  try{
+    if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(text);ok=true}
+  }catch(_){}
+  if(!ok){
+    const previous=document.activeElement;
+    let ta;
+    try{
+      ta=document.createElement('textarea');ta.value=text;
+      ta.readOnly=true;ta.style.cssText='position:fixed;top:0;left:0;opacity:0;font-size:16px';
+      document.body.appendChild(ta);ta.focus();ta.select();ta.setSelectionRange(0,ta.value.length);
+      ok=document.execCommand('copy')===true;
+    }catch(_){}finally{
+      if(ta?.parentNode)ta.parentNode.removeChild(ta);
+      if(previous?.isConnected&&typeof previous.focus==='function')previous.focus({preventScroll:true});
+    }
+  }
+  const toast=$('copyToast');
+  if(toast){
+    toast.textContent=ok?successText:'复制失败，请长按正文选择复制';
+    toast.classList.add('show');setTimeout(()=>toast.classList.remove('show'),ok?1500:3000);
+  }
+  return ok;
+}
 async function copyMsg(i){
   const text=curMsgs()[i]?.content||'';
-  try{await navigator.clipboard.writeText(text)}catch(e){const ta=document.createElement('textarea');ta.value=text;ta.style.cssText='position:fixed;opacity:0';document.body.appendChild(ta);ta.select();document.execCommand('copy');document.body.removeChild(ta)}
-  const toast=$('copyToast');toast.classList.add('show');setTimeout(()=>toast.classList.remove('show'),1500);
+  return copyWithFeedback(text);
 }
 // v6.7: 消息书签
 function toggleBookmark(i){
@@ -10444,14 +10466,13 @@ function jumpToQuote(convId,msgIdx){
   closeQuotesWall();
   jumpToSearchResult(convId,msgIdx);
 }
-function copyQuoteText(convId,msgIdx){
+async function copyQuoteText(convId,msgIdx){
   const c=(convs||[]).find(x=>x.id===convId);
   const txt=c?.messages?.[msgIdx]?.content||'';
   if(!txt)return;
-  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt).catch(()=>{})}
-  else{const ta=document.createElement('textarea');ta.value=txt;document.body.appendChild(ta);ta.select();document.execCommand('copy');document.body.removeChild(ta);}
-  const toast=$('copyToast');if(toast){toast.textContent='📋 已复制金句🍑';toast.classList.add('show');setTimeout(()=>toast.classList.remove('show'),1200);}
+  return copyWithFeedback(txt,'📋 已复制金句🍑');
 }
+
 function unstarQuote(convId,msgIdx){
   const c=(convs||[]).find(x=>x.id===convId);
   const m=c?.messages?.[msgIdx];if(!m)return;
@@ -10693,13 +10714,12 @@ function toggleCurrentStoryFav(){
   const s=(storyStore.items||[]).find(x=>x.id===storyReaderId);if(!s)return;
   s.fav=!s.fav;if(!saveStories())return;openStoryReader(s.id);renderStoryShelf();
 }
-function copyCurrentStory(){
+async function copyCurrentStory(){
   const s=(storyStore.items||[]).find(x=>x.id===storyReaderId);if(!s)return;
   const txt=`#${s.num||'?'} 《${s.title||''}》\n${s.date||''}\n\n${s.content||''}`.trim();
-  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt).catch(()=>{})}
-  else{const ta=document.createElement('textarea');ta.value=txt;document.body.appendChild(ta);ta.select();document.execCommand('copy');document.body.removeChild(ta);}
-  const toast=$('copyToast');if(toast){toast.textContent='📋 已复制晚安故事🍑';toast.classList.add('show');setTimeout(()=>toast.classList.remove('show'),1200);}
+  return copyWithFeedback(txt,'📋 已复制晚安故事🍑');
 }
+
 function editCurrentStory(){if(!storyReaderId)return;closeStoryReader();openStoryForm(storyReaderId)}
 function deleteCurrentStory(){
   if(!storyReaderId)return;
@@ -12534,7 +12554,7 @@ async function wrSearchBatch(job,queries,round){
           }
           job.pool.push({id:job.pool.length+1,url,title:wrText(r.title,140)||url,content,date:wrText(r.published_date,80),round,lang:item.lang,excerpted:true,evidenceKind:r.evidenceKind||'web_excerpt'});
         }
-      }catch(e){wrCheck(job);entry.error=e.name==='AbortError'?'检索超时':(job.searchEngine==='exa'&&/failed to fetch|load failed|network/i.test(String(e.message||''))?'Exa 浏览器跨域受限，请改用 OpenRouter 内置联网或 Tavily':wrText(e.message,140))}
+      }catch(e){wrCheck(job);entry.error=e.name==='AbortError'?'检索超时':(job.searchEngine==='exa'&&/failed to fetch|load failed|network/i.test(String(e.message||''))?'Exa 请求未完成：可能是网络或跨域限制，无法据此判断余额；可改用 OpenRouter 联网或 Tavily':wrText(e.message,140))}
     }
   };
   await Promise.all([worker(),worker()]);wrCheck(job);

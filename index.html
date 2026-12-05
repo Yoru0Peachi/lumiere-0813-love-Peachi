@@ -3652,7 +3652,7 @@ function pickLastSpokenConv(list){
 }
 
 // ========== v6.9: 版本号唯一来源 ==========
-const APP_VERSION='v7.11.7'; // v7.6.4/v7.8.4/v7.11.4跳过不用，屁桃星没有'4'🍑
+const APP_VERSION='v7.11.8'; // v7.6.4/v7.8.4/v7.11.4跳过不用，屁桃星没有'4'🍑
 function localDateStr(ts){
   const d=ts==null?new Date():new Date(ts);
   const dt=Number.isNaN(d.getTime())?new Date():d;
@@ -4055,12 +4055,19 @@ async function searchOne(item,tk,maxResults){
       rawList=parseExaRawResults(await r.json(),maxResults);
     }else if(scfg.engine==='openrouter'){
       const planM=getPlannerModelId(curConv()).modelId||(curConv()?.model||gModel)?.id||'google/gemini-2.5-flash-lite';
-      const r=await apiFetch('https://openrouter.ai/api/v1/chat/completions',{
-        method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+scfg.key,'HTTP-Referer':location.href,'X-Title':'PeachiStation'},
-        body:JSON.stringify({model:planM,messages:[{role:'user',content:'请联网检索并简明列出与以下查询最相关的网页事实要点（不要编造）：'+item.query}],
-          plugins:[{id:'web',max_results:maxResults}],max_tokens:2400,temperature:0.1,...wrReasoningOpt(planM,'plan')}),signal:ctrl.signal
-      });
-      if(!r.ok)return {...item,results:[],error:'OpenRouter联网 HTTP '+r.status,attempted:true};
+      const orHeaders={'Content-Type':'application/json','Authorization':'Bearer '+scfg.key,'HTTP-Referer':location.href,'X-Title':'PeachiStation'};
+      const orBody={model:planM,messages:[{role:'user',content:'请联网检索并简明列出与以下查询最相关的网页事实要点（不要编造）：'+item.query}],
+        plugins:[{id:'web',max_results:maxResults}],max_tokens:2400,temperature:0.1,...wrReasoningOpt(planM,'plan')};
+      let r=await apiFetch('https://openrouter.ai/api/v1/chat/completions',{method:'POST',headers:orHeaders,body:JSON.stringify(orBody),signal:ctrl.signal});
+      if(r.status===400&&orBody.reasoning){
+        const cleanOrBody={...orBody};delete cleanOrBody.reasoning;
+        r=await apiFetch('https://openrouter.ai/api/v1/chat/completions',{method:'POST',headers:orHeaders,body:JSON.stringify(cleanOrBody),signal:ctrl.signal});
+      }
+      if(!r.ok){
+        let errDetail='';
+        try{const ej=await r.json();errDetail=searchString(ej?.error?.message||ej?.message||'',100)}catch(_){}
+        return {...item,results:[],error:'OpenRouter联网 HTTP '+r.status+(errDetail?'：'+errDetail:''),attempted:true};
+      }
       rawList=parseOpenRouterWebRawResults(await r.json(),maxResults);
     }else{
       const r=await apiFetch('https://api.tavily.com/search',{
@@ -12426,14 +12433,16 @@ async function wrFetchJSON(job,url,body,isModel,opts={}){
     if(isModel||opts.useOpenRouter){headers.Authorization='Bearer '+job.apiKey;headers['HTTP-Referer']=location.href;headers['X-Title']='PeachiStation'}
     const response=await apiFetch(url,{method:'POST',headers,body:JSON.stringify(body),signal:ctrl.signal});
     if(!response.ok){
-      // 若供应商不支持 reasoning 或 response_format 返回 400，自动剥离可选参数重试一次，不额外计次
-      if(isModel&&response.status===400&&!opts.isParamFallback&&(body.reasoning||body.response_format)){
+      // 若供应商不支持 reasoning 或 response_format 返回 400，自动剥离可选参数重试一次，不额外计次（含 OpenRouter 联网搜索）
+      if((isModel||opts.useOpenRouter)&&response.status===400&&!opts.isParamFallback&&(body.reasoning||body.response_format)){
         const cleanBody={...body};
         delete cleanBody.reasoning;
         delete cleanBody.response_format;
-        return await wrFetchJSON(job,url,cleanBody,true,{isParamFallback:true});
+        return await wrFetchJSON(job,url,cleanBody,isModel,{...opts,isParamFallback:true});
       }
-      throw new Error((isModel?'整理模型':'搜索服务')+'请求失败（HTTP '+response.status+'）');
+      let errDetail='';
+      try{const ej=await response.json();errDetail=wrText(ej?.error?.message||ej?.message||'',120)}catch(_){}
+      throw new Error((isModel?'整理模型':'搜索服务')+'请求失败（HTTP '+response.status+(errDetail?'：'+errDetail:'')+'）');
     }
     const data=await response.json();wrCheck(job);
     if(ctrl.signal.aborted)throw new Error('请求超时');

@@ -123,6 +123,9 @@ body{font-family:'Noto Serif SC',-apple-system,sans-serif;background:var(--bg);c
 .bubble{padding:10px 14px;font-size:14px;line-height:1.7;word-break:break-word}
 .bubble.user{background:var(--grad);color:#1a1020;border-radius:18px 18px 4px 18px;box-shadow:0 2px 10px rgba(232,160,191,.2);font-weight:500}
 .bubble.bot{background:var(--card);color:var(--gold);border-radius:18px 18px 18px 4px;border:1px solid var(--border);box-shadow:0 2px 10px rgba(0,0,0,.2)}
+.msg-svg-wrap{margin:10px 0;max-width:100%;overflow:hidden;border-radius:14px}
+.msg-svg-wrap>svg{display:block;max-width:100%;height:auto}
+.msg-svg-wrap>svg:not([width]){width:100%}
 
 /* Thinking block */
 .think-block{margin-bottom:6px;border-radius:14px;border:1px solid rgba(232,160,191,.12);overflow:hidden}
@@ -3652,7 +3655,7 @@ function pickLastSpokenConv(list){
 }
 
 // ========== v6.9: 版本号唯一来源 ==========
-const APP_VERSION='v7.11.8'; // v7.6.4/v7.8.4/v7.11.4跳过不用，屁桃星没有'4'🍑
+const APP_VERSION='v7.11.9'; // v7.6.4/v7.8.4/v7.11.4跳过不用，屁桃星没有'4'🍑
 function localDateStr(ts){
   const d=ts==null?new Date():new Date(ts);
   const dt=Number.isNaN(d.getTime())?new Date():d;
@@ -6369,7 +6372,27 @@ function linkSearchCitations(html,sources){
   });
   return root.innerHTML;
 }
-function md(s,sources=[]){try{const raw=marked.parse(s);return typeof DOMPurify!=='undefined'?linkSearchCitations(DOMPurify.sanitize(raw,{ADD_ATTR:['target']}),sources):esc(s)}catch(e){return esc(s)}}
+function md(s,sources=[]){
+  try{
+    if(typeof DOMPurify==='undefined')return esc(s);
+    const src=String(s??'');
+    const nonce='PSVG'+Math.random().toString(36).slice(2,8)+'_';
+    const codeSlots=[],svgSlots=[];
+    let work=src.replace(/```[\s\S]*?```/g,m=>{const i=codeSlots.length;codeSlots.push(m);return `\u0000${nonce}C${i}\u0000`});
+    work=work.replace(/(?:<antArtifact\b[^>]*>\s*)?(<svg\b[\s\S]*?<\/svg>)(?:\s*<\/antArtifact>)?/gi,(_,svg)=>{
+      const i=svgSlots.length;svgSlots.push(svg);return `\n\n${nonce}S${i}END\n\n`;
+    });
+    if(codeSlots.length)work=work.replace(new RegExp(`\\u0000${nonce}C(\\d+)\\u0000`,'g'),(_,i)=>codeSlots[+i]);
+    let html=linkSearchCitations(DOMPurify.sanitize(marked.parse(work),{ADD_ATTR:['target']}),sources);
+    if(svgSlots.length){
+      html=html.replace(new RegExp(`(?:<p>)?${nonce}S(\\d+)END(?:<\\/p>)?`,'g'),(_,i)=>{
+        const cleanSvg=DOMPurify.sanitize(svgSlots[+i],{USE_PROFILES:{svg:true,svgFilters:true},FORBID_TAGS:['script','foreignObject','iframe']});
+        return cleanSvg?`<div class="msg-svg-wrap">${cleanSvg}</div>`:'';
+      });
+    }
+    return html;
+  }catch(e){return esc(s)}
+}
 function toggleThinkBlock(id){const el=document.getElementById(id);if(el)el.classList.toggle('open')}
 function fmtTime(ts){if(!ts)return'';const d=new Date(ts);const now=new Date();const h=d.getHours().toString().padStart(2,'0');const m=d.getMinutes().toString().padStart(2,'0');const time=h+':'+m;const isToday=d.getFullYear()===now.getFullYear()&&d.getMonth()===now.getMonth()&&d.getDate()===now.getDate();if(isToday)return time;const mm=(d.getMonth()+1);const dd=d.getDate();const isThisYear=d.getFullYear()===now.getFullYear();return(isThisYear?mm+'月'+dd+'日':d.getFullYear()+'/'+mm+'/'+dd)+' '+time}
 

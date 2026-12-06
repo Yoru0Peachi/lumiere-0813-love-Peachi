@@ -701,7 +701,7 @@ body.smode .smode-badge{display:inline}
   <div class="logo-area">
    <span class="logo">🍑</span>
    <h1 class="title">屁 桃 星 小 屋</h1>
-   <p class="subtitle" id="verSub">Yoru × 屁屁 · v7.11.13</p>
+   <p class="subtitle" id="verSub">Yoru × 屁屁 · v7.11.15</p>
   </div>
 
   <!-- 1. 顶部快捷区：默认模型 + 度假模式 -->
@@ -1674,7 +1674,7 @@ body.smode .smode-badge{display:inline}
    </div>
    <div class="field">
     <label class="label">最新进展 / 备注（可选）</label>
-    <textarea class="inp" id="stFNote" rows="2" placeholder="例如：已经好转一半，只剩一点咳嗽；或住在三条附近酒店…"></textarea>
+    <textarea class="inp" id="stFNote" rows="5" placeholder="每行一条进展；不写日期则按保存当天记录"></textarea><div style="font-size:12px;color:var(--soft)">这里显示完整进展记录。可直接修改旧行，或换行补充新进展；保存后与卡片和屁屁看到的内容同步。</div>
    </div>
    <div class="field">
     <label class="label">→ 屁屁跟进提示（可选）</label>
@@ -3735,7 +3735,7 @@ function pickLastSpokenConv(list){
 }
 
 // ========== v6.9: 版本号唯一来源 ==========
-const APP_VERSION='v7.11.13'; // v7.6.4/v7.8.4/v7.11.4跳过不用，屁桃星没有'4'🍑
+const APP_VERSION='v7.11.15'; // v7.6.4/v7.8.4/v7.11.4跳过不用，屁桃星没有'4'🍑
 function localDateStr(ts){
   const d=ts==null?new Date():new Date(ts);
   const dt=Number.isNaN(d.getTime())?new Date():d;
@@ -6467,7 +6467,7 @@ function linkSearchCitations(html,sources){
   });
   return root.innerHTML;
 }
-// v7.11.13: Let Markdown own code spans/fences; only actual SVG tokens become pictures.
+// v7.11.15: Let Markdown own code spans/fences; only actual SVG tokens become pictures.
 // SVG is rendered as an image so its CSS, IDs and links cannot alter the app document.
 var messageMarkdownParser;
 function renderMessageSvg(svg,block){
@@ -11807,11 +11807,11 @@ function renderStatusBoard(){
     const dateLine=it.status==='done'
       ? `已于 ${it.doneDate||stTodayStr(it.doneAt||now)} 结束（满3天自动清空）`
       : `始于 ${it.startDate||'今天'}（第 ${days} 天）${it.endDate?' · 预计至 '+it.endDate:''}`;
-    const noteHtml=it.note?`<div class="arc-card-note" style="white-space:pre-wrap">${esc(it.note)}</div>`:'';
+    const noteHtml=(it.note||(Array.isArray(it.logs)&&it.logs.length))?`<div class="arc-card-note" style="white-space:pre-wrap">${esc(it.note)}</div>`:'';
     const actions=it.status==='done'
       ? `<div class="quote-acts"><button onclick="reopenStatusItem('${jsq(it.id)}')">↩️ 恢复进行中</button><button onclick="deleteStatusItem('${jsq(it.id)}')">🗑️ 立即删除</button></div>`
       : `<div class="quote-acts"><button onclick="finishStatusItem('${jsq(it.id)}')">✅ 好了 / 结束了</button><button onclick="openStatusForm('${jsq(it.id)}')">✏️ 更新进展</button><button onclick="deleteStatusItem('${jsq(it.id)}')">🗑️ 删除</button></div>`;
-    h+=`<div class="arc-card">
+    h+=`<div class="arc-card" data-status-id="${esc(it.id)}">
       ${kindTag}
       <div class="arc-card-title">${esc(it.title)}</div>
       <div style="font-size:11.5px;color:var(--soft);margin:4px 0">${esc(dateLine)}</div>
@@ -12196,7 +12196,7 @@ renderStatusBoard=function(){
       body.querySelectorAll('.arc-card').forEach(card=>{
         const titleEl=card.querySelector('.arc-card-title');
         if(!titleEl||card.querySelector('.st-fu-line'))return;
-        const match=items.find(x=>x.title===titleEl.textContent.trim());
+        const match=items.find(x=>x.id===card.dataset.statusId);
         if(match){
           const d=document.createElement('div');
           d.className='arc-card-note st-fu-line';
@@ -12272,28 +12272,54 @@ function stShortDate(dateStr){
   const m=String(dateStr||'').match(/(\d{4})-(\d{2})-(\d{2})/);
   return m?`${Number(m[2])}月${Number(m[3])}日`:(dateStr||'');
 }
-function stAppendDatedLog(item,text,dateStr){
-  const t=String(text||'').trim();
-  if(!t)return;
-  const d=/^\d{4}-\d{2}-\d{2}$/.test(String(dateStr||''))?dateStr:stTodayStr();
-  if(!Array.isArray(item.logs))item.logs=[];
-  // 若已有旧 note 且 logs 为空，先迁移为开始日期的首条记录
-  if(!item.logs.length&&item.note&&item.note.trim()&&item.note.trim()!==t){
-    item.logs.push({date:item.startDate||d,text:item.note.trim()});
+// Read-only compatibility view: unwrap explicit dates and omit exact dated repeats.
+// Original persisted logs are untouched until Yoru explicitly saves an edit.
+function stParseLogText(text,fallback){
+  const out=[];
+  for(const raw of String(text||'').split('\n')){
+    const line=raw.trim();if(!line)continue;
+    const m=line.match(/^(?:(\d{4})[-年])?(\d{1,2})[-月](\d{1,2})(?:日)?\s*(凌晨|早上|上午|中午|下午|晚上|夜间)?\s*[:：]\s*(.*)$/);
+    if(m){
+      const year=m[1]||String(fallback||stTodayStr()).slice(0,4);
+      const date=`${year}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`;
+      const check=new Date(date+'T12:00:00');
+      if(!isNaN(check)&&stTodayStr(check.getTime())===date){out.push({date,text:(m[4]?m[4]+'：':'')+m[5]});continue;}
+    }
+    out.push({date:fallback||stTodayStr(),text:line});
   }
-  // 同一天重复更新则覆盖当日那条，避免刷屏；不同天则按日期追加时间线
-  const idx=item.logs.findIndex(x=>x.date===d);
-  if(idx!==-1)item.logs[idx]={date:d,text:t};
-  else item.logs.push({date:d,text:t});
-  if(item.logs.length>8)item.logs=item.logs.slice(-8);
-  item.note=t;
+  return out;
+}
+function stVisibleLogs(item){
+  const base=Array.isArray(item.logs)&&item.logs.length?item.logs:
+    (item.note?[{date:item.updatedAt?stTodayStr(item.updatedAt):(item.startDate||stTodayStr()),text:item.note}]:[]);
+  const out=[],seen=new Set();
+  for(const log of base){
+    for(const entry of stParseLogText(log.text,log.date)){
+      const key=entry.date+'\n'+entry.text;
+      if(!seen.has(key)){seen.add(key);out.push(entry);}
+    }
+  }
+  return out;
+}
+function stAppendDatedLog(item,text,dateStr){
+  const t=String(text||'').trim();if(!t)return;
+  const d=/^\d{4}-\d{2}-\d{2}$/.test(String(dateStr||''))?dateStr:stTodayStr();
+  const logs=stVisibleLogs(item);
+  // API proposals append only new entries; repeated same-day proposals are idempotent.
+  for(const entry of stParseLogText(t,d)){
+    if(!logs.some(x=>x.date===entry.date&&x.text===entry.text))logs.push(entry);
+  }
+  item.logs=logs;item.note=t;
 }
 function stFormatLogs(item){
-  const logs=Array.isArray(item.logs)&&item.logs.length
-    ? item.logs
-    : (item.note?[{date:item.updatedAt?stTodayStr(item.updatedAt):(item.startDate||stTodayStr()),text:item.note}]:[]);
-  return logs.map(x=>`${stShortDate(x.date)}：${x.text}`).join('\n');
+  return stVisibleLogs(item).map(x=>`${x.date}：${x.text}`).join('\n');
 }
+// The editor shows the same complete timeline as the card and API context.
+const _v71115OpenStatusForm=openStatusForm;
+openStatusForm=function(id){
+  _v71115OpenStatusForm(id);
+  if(id){const it=(statusStore.items||[]).find(x=>x.id===id);if(it)$('stFNote').value=stFormatLogs(it);}
+};
 
 // 升级手动保存表单：编辑已有状态并修改进展时，自动按今天日期追加时间线
 const _v7916OrigSaveForm=saveStatusForm;
@@ -12311,8 +12337,8 @@ saveStatusForm=function(){
     const it=(statusStore.items||[]).find(x=>x.id===stEditId);
     if(it){
       it.kind=stFormKind;it.title=title;it.startDate=startDate;it.endDate=endDate;it.followup=fu;it.updatedAt=now;
-      if(note&&note!==it.note)stAppendDatedLog(it,note,today);
-      else if(!note){it.note='';it.logs=[];}
+      // Manual editing replaces the displayed timeline, never appends its old snapshot.
+      it.logs=stParseLogText(note,today);it.note=note;
     }
   }else{
     const item={id:'st_'+uid(),kind:stFormKind,title,startDate,endDate,note,followup:fu,logs:[],status:'active',createdAt:now,updatedAt:now};
@@ -12359,7 +12385,7 @@ renderStatusBoard=function(){
     body.querySelectorAll('.arc-card').forEach(card=>{
       const titleEl=card.querySelector('.arc-card-title');
       if(!titleEl)return;
-      const it=items.find(x=>x.title===titleEl.textContent.trim());
+      const it=items.find(x=>x.id===card.dataset.statusId);
       if(!it)return;
       const formatted=stFormatLogs(it);
       if(!formatted)return;
@@ -12381,9 +12407,7 @@ buildStatusContext=function(now=Date.now()){
     active.slice(0,10).forEach(it=>{
       const icon=it.kind==='body'?'🌿':'📌';
       const days=stDaysSince(it.startDate,now);
-      const logLine=Array.isArray(it.logs)&&it.logs.length
-        ? it.logs.slice(-4).map(x=>`${stShortDate(x.date)}:${x.text.slice(0,60)}`).join(' → ')
-        : (it.note?`${stShortDate(it.updatedAt?stTodayStr(it.updatedAt):it.startDate)}:${it.note.slice(0,80)}`:'');
+      const logLine=stFormatLogs(it);
       const fu=it.followup?`｜→屁屁跟进:${it.followup.slice(0,70)}`:'';
       lines.push(`- ${icon} ${it.title}（始于${it.startDate||today}，已第${days}天${it.endDate?'，预计至'+it.endDate:''}${logLine?'｜进展：'+logLine:''}${fu}）`);
     });
@@ -12395,7 +12419,7 @@ buildStatusContext=function(now=Date.now()){
     });
   }
   if(!active.length&&!recentDone.length)lines.push('（当前暂无进行中状态）');
-  lines.push(`规则：1）上方已带具体日期记录，若看到今天（${stShortDate(today)}）已有进展或记录，说明今天已经聊过，绝不要重复追问；2）提议记录进展时写客观事实、少用“昨晚/今天/明天”等模糊相对词，系统会自动标注今天日期；3）新增或更新进展附 [状态提议: 身体或行程 | 名称 | 开始日期YYYY-MM-DD | 今日客观进展]，严禁自行删除，若已好转结束可附 [状态结束提醒: 名称] 由Yoru亲手点结束。`);
+  lines.push(`规则：1）上方进展由Yoru手动保存或确认提议写入；记录日期不代表已经在聊天中讨论过。优先理解最后的进展，避免重复追问已明确的信息；2）提议记录进展时写客观事实、少用“昨晚/今天/明天”等模糊相对词，系统会自动标注今天日期；3）新增或更新进展附 [状态提议: 身体或行程 | 名称 | 开始日期YYYY-MM-DD | 今日客观进展]，严禁自行删除，若已好转结束可附 [状态结束提醒: 名称] 由Yoru亲手点结束。`);
   return {context:lines.join('\n')};
 };
 

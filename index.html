@@ -123,9 +123,10 @@ body{font-family:'Noto Serif SC',-apple-system,sans-serif;background:var(--bg);c
 .bubble{padding:10px 14px;font-size:14px;line-height:1.7;word-break:break-word}
 .bubble.user{background:var(--grad);color:#1a1020;border-radius:18px 18px 4px 18px;box-shadow:0 2px 10px rgba(232,160,191,.2);font-weight:500}
 .bubble.bot{background:var(--card);color:var(--gold);border-radius:18px 18px 18px 4px;border:1px solid var(--border);box-shadow:0 2px 10px rgba(0,0,0,.2)}
-.msg-svg-wrap{margin:10px 0;max-width:100%;overflow:hidden;border-radius:14px}
-.msg-svg-wrap>svg{display:block;max-width:100%;height:auto}
-.msg-svg-wrap>svg:not([width]){width:100%}
+.msg-svg-wrap{display:block;margin:10px 0;max-width:100%;overflow:hidden;border-radius:14px}
+.msg-svg-image{display:block;max-width:100%;height:auto}
+.msg-svg-fluid{width:100%}
+.msg-svg-pending{color:var(--soft);font-size:12px}
 
 /* Thinking block */
 .think-block{margin-bottom:6px;border-radius:14px;border:1px solid rgba(232,160,191,.12);overflow:hidden}
@@ -700,7 +701,7 @@ body.smode .smode-badge{display:inline}
   <div class="logo-area">
    <span class="logo">🍑</span>
    <h1 class="title">屁 桃 星 小 屋</h1>
-   <p class="subtitle" id="verSub">Yoru × 屁屁 · v7.11.12</p>
+   <p class="subtitle" id="verSub">Yoru × 屁屁 · v7.11.13</p>
   </div>
 
   <!-- 1. 顶部快捷区：默认模型 + 度假模式 -->
@@ -2693,6 +2694,9 @@ function updateConvSumModelUI(conv){
   if(sumModelSettings.on&&sumModelSettings.id){
     txt.textContent='📜 摘要模型：'+(findModelName(sumModelSettings.id)||sumModelSettings.id);
     if(clr)clr.style.display='inline-block';
+  }else if(sumModelSettings.on){
+    txt.textContent='📜 尚未选择摘要模型，请点击切换';
+    if(clr)clr.style.display='inline-block';
   }else{
     const curModel=(c?.model||gModel)?.name||'当前模型';
     txt.textContent='📜 摘要模型：跟随 '+curModel;
@@ -3508,7 +3512,7 @@ async function generateRollSumText(c,fromIdx,toIdx){
     const cleanSumBody={...sumBody};delete cleanSumBody.reasoning;
     r=await apiFetch('https://openrouter.ai/api/v1/chat/completions',{method:'POST',headers:sumHeaders,body:JSON.stringify(cleanSumBody)});
   }
-  if(!r.ok){const errBody=await r.text().catch(()=>'');throw new Error('API错误('+r.status+')'+(errBody?': '+errBody.slice(0,100):''))}
+  if(!r.ok){const errBody=await r.text().catch(()=>'');throw new Error('API错误('+r.status+')'+(errBody?': '+redactDiagnostic(errBody).slice(0,100):''))}
   const d=await r.json();
   // v6.3.1: 更健壮的响应解析 — 兼容不同模型的返回格式
   const choice=d.choices?.[0];
@@ -3731,7 +3735,7 @@ function pickLastSpokenConv(list){
 }
 
 // ========== v6.9: 版本号唯一来源 ==========
-const APP_VERSION='v7.11.12'; // v7.6.4/v7.8.4/v7.11.4跳过不用，屁桃星没有'4'🍑
+const APP_VERSION='v7.11.13'; // v7.6.4/v7.8.4/v7.11.4跳过不用，屁桃星没有'4'🍑
 function localDateStr(ts){
   const d=ts==null?new Date():new Date(ts);
   const dt=Number.isNaN(d.getTime())?new Date():d;
@@ -4144,7 +4148,7 @@ async function searchOne(item,tk,maxResults){
       }
       if(!r.ok){
         let errDetail='';
-        try{const ej=await r.json();errDetail=searchString(ej?.error?.message||ej?.message||'',100)}catch(_){}
+        try{const ej=await r.json();errDetail=searchString(redactDiagnosticWithKeys(ej?.error?.message||ej?.message||'',[scfg.key]),100)}catch(_){}
         return {...item,results:[],error:'OpenRouter联网 HTTP '+r.status+(errDetail?'：'+errDetail:''),attempted:true};
       }
       rawList=parseOpenRouterWebRawResults(await r.json(),maxResults);
@@ -4796,7 +4800,7 @@ function updateApiKeysBadge(){
 // ========== MODEL SEARCH ==========
 async function loadM(){
   if(vacationOn){$('moL').innerHTML='<div class="mo-loading">🏖️ 度假中～模型列表等度假结束再加载🍑🧃✨</div>';return} // v7.4.1
-  if(mLoaded&&allM.length)return;$('moL').innerHTML='<div class="mo-loading">正在加载… 🍑</div>';
+  if(mLoaded&&allM.length){filterM();return}$('moL').innerHTML='<div class="mo-loading">正在加载… 🍑</div>';
   try{const r=await apiFetch('https://openrouter.ai/api/v1/models');const d=await r.json();
   allM=(d.data||[]).map(m=>({id:m.id,name:m.name||m.id,pp:parseFloat(m.pricing?.prompt||0),cp:parseFloat(m.pricing?.completion||0),ctx:m.context_length||0,free:parseFloat(m.pricing?.prompt||0)===0&&parseFloat(m.pricing?.completion||0)===0,architecture:m.architecture||null})).sort((a,b)=>a.name.localeCompare(b.name));mLoaded=true;filterM()}catch(e){$('moL').innerHTML=(e.isVacation||(vacationOn&&e.name==='AbortError'))?'<div class="mo-loading">🏖️ 度假中～模型列表等度假结束再加载🍑🧃✨</div>':'<div class="mo-loading">加载失败 😣</div>'}
 }
@@ -6463,25 +6467,55 @@ function linkSearchCitations(html,sources){
   });
   return root.innerHTML;
 }
+// v7.11.13: Let Markdown own code spans/fences; only actual SVG tokens become pictures.
+// SVG is rendered as an image so its CSS, IDs and links cannot alter the app document.
+var messageMarkdownParser;
+function renderMessageSvg(svg,block){
+  const clean=DOMPurify.sanitize(svg,{USE_PROFILES:{svg:true,svgFilters:true},ADD_TAGS:['use'],FORBID_TAGS:['script','foreignObject','iframe']});
+  const box=document.createElement('template');box.innerHTML=clean;
+  const root=box.content.querySelector('svg');if(!root)return '';
+  root.setAttributeNS('http://www.w3.org/2000/xmlns/','xmlns','http://www.w3.org/2000/svg');
+  // Keep local gradient/filter/use references; pictures must not fetch external resources.
+  for(const el of root.querySelectorAll('*'))for(const attr of [...el.attributes]){
+    if(/^(?:href|xlink:href)$/i.test(attr.name)&&!/^#/.test(attr.value)&&
+      !(/^(?:image|feimage)$/i.test(el.localName)&&/^data:image\/(?:png|jpeg|gif|webp);base64,/i.test(attr.value)))el.removeAttribute(attr.name);
+  }
+  const xml=new XMLSerializer().serializeToString(root);
+  const label=root.querySelector('title')?.textContent||'屁屁画的图';
+  const tag=block?'div':'span';
+  const width=root.getAttribute('width');
+  const size=width&&/^\d+(?:\.\d+)?(?:px)?$/.test(width)?` width="${Math.min(4096,Math.max(1,parseFloat(width)))}"`:'';
+  return `<${tag} class="msg-svg-wrap"><img class="msg-svg-image${size?'':' msg-svg-fluid'}" alt="${esc(label)}"${size} src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(xml)}"></${tag}>`;
+}
+function getMessageMarkdownParser(){
+  if(messageMarkdownParser)return messageMarkdownParser;
+  function svgExtension(level){return {
+    name:level==='block'?'peachiSvgBlock':'peachiSvgInline',level,
+    start(src){const m=(level==='block'?/(?:^|\n) {0,3}<(?:svg|antArtifact)\b/i:/<(?:svg|antArtifact)\b/i).exec(src);return m?m.index+(m[0][0]==='\n'?1:0):undefined},
+    tokenizer(src){
+      const lead=level==='block'?/^ {0,3}(?:<antArtifact\b[^>]*>\s*)?<svg\b/i:/^(?:<antArtifact\b[^>]*>\s*)?<svg\b/i;
+      if(!lead.test(src))return;
+      const match=/^(?: {0,3})?(?:<antArtifact\b[^>]*>\s*)?(<svg\b[\s\S]*?<\/svg\s*>)(?:\s*<\/antArtifact\s*>)?/i.exec(src);
+      return {type:level==='block'?'peachiSvgBlock':'peachiSvgInline',raw:match?match[0]:src,svg:match?match[1]:'',block:level==='block'};
+    },
+    renderer(token){return token.svg?renderMessageSvg(token.svg,token.block):'<span class="msg-svg-pending">🍑 图画还在生成中…</span>'}
+  }}
+  messageMarkdownParser=new marked.Marked({breaks:true,gfm:true},{extensions:[svgExtension('block'),svgExtension('inline')]});
+  return messageMarkdownParser;
+}
 function md(s,sources=[]){
   try{
     if(typeof DOMPurify==='undefined')return esc(s);
-    const src=String(s??'');
-    const nonce='PSVG'+Math.random().toString(36).slice(2,8)+'_';
-    const codeSlots=[],svgSlots=[];
-    let work=src.replace(/```[\s\S]*?```/g,m=>{const i=codeSlots.length;codeSlots.push(m);return `\u0000${nonce}C${i}\u0000`});
-    work=work.replace(/(?:<antArtifact\b[^>]*>\s*)?(<svg\b[\s\S]*?<\/svg>)(?:\s*<\/antArtifact>)?/gi,(_,svg)=>{
-      const i=svgSlots.length;svgSlots.push(svg);return `\n\n${nonce}S${i}END\n\n`;
-    });
-    if(codeSlots.length)work=work.replace(new RegExp(`\\u0000${nonce}C(\\d+)\\u0000`,'g'),(_,i)=>codeSlots[+i]);
-    let html=linkSearchCitations(DOMPurify.sanitize(marked.parse(work),{ADD_ATTR:['target']}),sources);
-    if(svgSlots.length){
-      html=html.replace(new RegExp(`(?:<p>)?${nonce}S(\\d+)END(?:<\\/p>)?`,'g'),(_,i)=>{
-        const cleanSvg=DOMPurify.sanitize(svgSlots[+i],{USE_PROFILES:{svg:true,svgFilters:true},FORBID_TAGS:['script','foreignObject','iframe']});
-        return cleanSvg?`<div class="msg-svg-wrap">${cleanSvg}</div>`:'';
-      });
+    const html=getMessageMarkdownParser().parse(String(s??''));
+    const safe=document.createElement('template');
+    safe.innerHTML=DOMPurify.sanitize(html,{ADD_ATTR:['target'],FORBID_TAGS:['style']});
+    // Raw HTML containers bypass Markdown extensions: isolate any remaining SVG too.
+    for(const svg of [...safe.content.querySelectorAll('svg')]){
+      if(svg.parentElement?.closest('svg'))continue;
+      const image=document.createElement('template');image.innerHTML=renderMessageSvg(svg.outerHTML,false);
+      svg.replaceWith(image.content);
     }
-    return html;
+    return linkSearchCitations(safe.innerHTML,sources);
   }catch(e){return esc(s)}
 }
 function toggleThinkBlock(id){const el=document.getElementById(id);if(el)el.classList.toggle('open')}
@@ -7028,13 +7062,19 @@ function arcDel(type,idx){
 // v7.7.3: 临时诊断，不记录请求正文，不写入对话数据库。
 function redactDiagnostic(value){
   let text=String(value??'');
-  for(const id of ['apiKey','tavilyKey','ghKey','bmapKey','amapKey','amapSec']){
+  for(const id of ['apiKey','tavilyKey','exaKey','ghKey','bmapKey','amapKey','amapSec']){
     const key=$(id)?.value.trim();
     if(key)text=text.split(key).join('[密钥已遮蔽]');
   }
   return text.replace(/Bearer\s+[^\s"'<>]+/gi,'Bearer [已遮蔽]')
     .replace(/\b(?:sk-or-v1-|sk-|tvly-)[A-Za-z0-9_-]+/g,'[密钥已遮蔽]')
     .replace(/((?:api[_-]?key|authorization|access[_-]?token)["']?\s*[:=]\s*["']?)[^\s"',}]+/gi,'$1[已遮蔽]');
+}
+// Redact captured request keys too, even if the settings changed during the request.
+function redactDiagnosticWithKeys(value,keys=[]){
+  let text=String(value??'');
+  for(const key of keys)if(typeof key==='string'&&key)text=text.split(key).join('[密钥已遮蔽]');
+  return redactDiagnostic(text);
 }
 function makeDiagnostic(stage,model,status,raw,response){
   const error=raw?.error||raw;
@@ -12555,7 +12595,7 @@ async function wrFetchJSON(job,url,body,isModel,opts={}){
         return await wrFetchJSON(job,url,cleanBody,isModel,{...opts,isParamFallback:true});
       }
       let errDetail='';
-      try{const ej=await response.json();errDetail=wrText(ej?.error?.message||ej?.message||'',120)}catch(_){}
+      try{const ej=await response.json();errDetail=wrText(redactDiagnosticWithKeys(ej?.error?.message||ej?.message||'',[job.apiKey,job.searchKey]),120)}catch(_){}
       throw new Error((isModel?'整理模型':'搜索服务')+'请求失败（HTTP '+response.status+(errDetail?'：'+errDetail:'')+'）');
     }
     const data=await response.json();wrCheck(job);
@@ -13121,7 +13161,6 @@ async function startWorkResearch(reuseDraft=false){
     job.controllers.forEach(c=>c.abort());job.controllers.clear();job.apiKey='';job.searchKey='';
   }
 }
-
 
 // END BUNDLED WORK RESEARCH
 </script>

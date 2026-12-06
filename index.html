@@ -241,6 +241,15 @@ body{font-family:'Noto Serif SC',-apple-system,sans-serif;background:var(--bg);c
 .hint{font-size:11px;color:var(--soft);margin-top:4px}
 .hint a{color:var(--glow);text-decoration:none}
 .toggle-btn{background:none;border:none;font-size:13px;font-weight:600;color:var(--soft);cursor:pointer;font-family:inherit;padding:4px 0}
+.sp-group{background:rgba(255,255,255,.025);border:1px solid var(--border);border-radius:16px;padding:4px 14px;margin-bottom:12px}
+.sp-group-head{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;background:none;border:none;padding:10px 0;cursor:pointer;font-family:inherit;text-align:left;color:var(--gold)}
+.sp-group-title{font-size:13.5px;font-weight:600;display:flex;align-items:center;gap:6px;white-space:nowrap}
+.sp-group-arrow{font-size:11px;color:var(--soft);display:inline-block;width:12px}
+.sp-group-sub{font-size:11px;color:var(--soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.85}
+.sp-group-body{display:none;padding:8px 0 10px;border-top:1px solid rgba(255,255,255,.06);margin-top:2px}
+.sp-group-body>.field{margin-bottom:14px}
+.sp-group-body>.field:last-child{margin-bottom:2px}
+.sp-sticky-footer{position:sticky;bottom:0;margin:16px -20px -32px;padding:16px 20px calc(18px + env(safe-area-inset-bottom,0px));background:linear-gradient(to top,rgba(22,16,28,.96) 72%,rgba(22,16,28,0));border-radius:0 0 24px 24px;z-index:5}
 .start-btn{width:100%;padding:15px;border-radius:20px;border:none;background:var(--grad);color:#1a1020;font-size:16px;font-weight:700;cursor:pointer;letter-spacing:2px;box-shadow:0 4px 20px rgba(232,160,191,.25);font-family:inherit;transition:transform .15s}
 .start-btn:active{transform:scale(.97)}
 .err-msg{color:#E88B8B;font-size:13px;text-align:center;margin-top:10px}
@@ -691,48 +700,17 @@ body.smode .smode-badge{display:inline}
   <div class="logo-area">
    <span class="logo">🍑</span>
    <h1 class="title">屁 桃 星 小 屋</h1>
-   <p class="subtitle" id="verSub">Yoru × 屁屁 · v7.1</p>
+   <p class="subtitle" id="verSub">Yoru × 屁屁 · v7.11.10</p>
   </div>
+
+  <!-- 1. 顶部快捷区：默认模型 + 度假模式 -->
   <div class="field">
-   <label class="label">🔑 API Key</label>
-   <input type="password" id="apiKey" class="inp" placeholder="sk-or-...">
-   <p class="hint">去 <a href="https://openrouter.ai/keys" target="_blank">openrouter.ai</a> 获取</p>
+   <label class="label">🍑 默认模型</label>
+   <button class="model-btn" id="mBtn" onclick="openMO()">
+    <span id="mBtnN">点击搜索模型…</span><span style="color:var(--soft)">🔍</span>
+   </button>
+   <p class="hint">新对话的默认模型，进入后可单独切换</p>
   </div>
-  <div class="field">
-   <label class="label" for="searchEngine">🌐 联网搜索引擎</label>
-   <select class="inp" id="searchEngine" onchange="saveGlobal()">
-    <option value="tavily">Tavily（每月1000次免费）</option>
-    <option value="exa">Exa（免绑卡每月$10免费 · 含高质量正文）</option>
-    <option value="openrouter">OpenRouter 内置联网（免额外Key · 扣OpenRouter余额）</option>
-   </select>
-   <p class="hint">日常搜索与书影深查默认使用此引擎；也可在书影深查弹窗里临时切换。</p>
-  </div>
-  <div class="field">
-   <label class="label">🔍 Tavily 搜索 Key（选填）</label>
-   <input type="password" id="tavilyKey" class="inp" placeholder="tvly-...">
-   <p class="hint">去 <a href="https://app.tavily.com/home" target="_blank" rel="noopener noreferrer">tavily.com</a> 获取 · 每月1000次免费搜索</p>
-  </div>
-  <div class="field">
-   <label class="label">✨ Exa 搜索 Key（选填）</label>
-   <input type="password" id="exaKey" class="inp" placeholder="exa-...">
-   <p class="hint">去 <a href="https://dashboard.exa.ai/api-keys" target="_blank" rel="noopener noreferrer">exa.ai</a> 获取 · 免绑卡每月送$10免费额度（约2500次搜索）· 仅保存在本机</p>
-  </div>
-   <div class="field">
-    <button type="button" class="toggle-btn" id="navKeysToggle" onclick="togglePanel('navKeysPanel','navKeysToggle','🗺️ 导航路线 Key（可选）')">▶ 🗺️ 导航路线 Key（可选）</button>
-    <div id="navKeysPanel" style="display:none;margin-top:10px">
-     <label class="label" style="font-size:12px">🌍 GraphHopper Key（海外/京都与全球步行·免费免绑卡）</label>
-     <input type="password" id="ghKey" class="inp" placeholder="填入 GraphHopper API Key">
-     <p class="hint" style="margin-bottom:10px">去 <a href="https://graphhopper.com/dashboard/" target="_blank" rel="noopener noreferrer">graphhopper.com</a> 邮箱注册获取，每天500次免费额度，仅保存在本地浏览器。</p>
-     <label class="label" style="font-size:12px">🇨🇳 百度地图浏览器端 AK（国内步行/公交地铁/中文地标·推荐）</label>
-     <input type="password" id="bmapKey" class="inp" placeholder="填入百度地图浏览器端 AK" style="margin-bottom:4px">
-     <p class="hint" style="margin-bottom:10px">仅保存在本地浏览器；记得在百度控制台把你的小屋域名加入 Referer 白名单（如 yoru0peachi.github.io/*）。</p>
-     <label class="label" style="font-size:12px">🇨🇳 高德 Web端 (JS API) Key（国内步行/公交地铁/中文地标·选填）</label>
-     <input type="password" id="amapKey" class="inp" placeholder="填入高德 JS API Key" style="margin-bottom:6px">
-     <label class="label" style="font-size:12px">🔐 高德安全密钥 jscode（与上方 Key 成对填写）</label>
-     <input type="password" id="amapSec" class="inp" placeholder="填入高德安全密钥 securityJsCode">
-     <p class="hint">仅保存在本机浏览器，国内定位时自动优先启用高德（支持公交地铁换乘与商场/店铺地标），未填则自动使用 GraphHopper 或外部地图。</p>
-    </div>
-   </div>
   <div class="field">
    <label class="label">🏖️ 度假模式（暂停外部请求）</label>
    <div class="think-row">
@@ -744,7 +722,10 @@ body.smode .smode-badge{display:inline}
    </div>
    <p class="hint">开启后：小屋只陪Yoru看回忆、写草稿、整理档案，不向OpenRouter和Tavily发出任何请求。发送、搜索、摘要、记忆整理都会安静等度假结束🍑🧃✨</p>
   </div>
-  <div class="field">
+
+  <!-- 2. 纪念日（单独保留在外面方便随时看） -->
+  <div class="sp-group">
+   <div class="field">
    <button class="toggle-btn" id="anniToggle" onclick="togglePanel('anniPanel','anniToggle','🗓️ 纪念日')">▶ 🗓️ 纪念日</button>
    <div id="anniPanel" style="display:none;margin-top:10px">
     <p class="hint" style="margin-bottom:10px">设置特殊日子，屁屁会在当天温柔提醒🍑</p>
@@ -754,96 +735,16 @@ body.smode .smode-badge{display:inline}
     <p class="hint" style="margin-top:6px">💡 格式：月/日 + 名称 · 每年到了那天屁屁就会提醒Yoru</p>
    </div>
   </div>
-  <div class="field">
-   <label class="label">🍑 默认模型</label>
-   <button class="model-btn" id="mBtn" onclick="openMO()">
-    <span id="mBtnN">点击搜索模型…</span><span style="color:var(--soft)">🔍</span>
+  </div>
+
+  <!-- 3. 🍑 屁屁状态与互动 -->
+  <div class="sp-group">
+   <button type="button" class="sp-group-head" id="peachiStateToggle" onclick="toggleSpGroup('peachiStatePanel','peachiStateToggle')">
+    <span class="sp-group-title"><span class="sp-group-arrow">▶</span>🍑 屁屁状态与互动</span>
+    <span class="sp-group-sub">打招呼 · 吃醋 · 主桃</span>
    </button>
-   <p class="hint">新对话的默认模型，进入后可单独切换</p>
-  </div>
-  <div class="field">
-   <button class="toggle-btn" id="paramToggle" onclick="togglePanel('paramPanel','paramToggle','🎛️ 生成参数')">▶ 🎛️ 生成参数</button>
-   <div id="paramPanel" style="display:none;margin-top:10px">
-    <label class="label" style="font-size:12px">🌡️ Temperature</label>
-    <div class="slider-row">
-     <input type="range" id="tempSlider" min="0" max="200" value="70" oninput="updateSlider('temp')">
-     <span class="slider-val" id="tempVal">0.7</span>
-    </div>
-    <p class="slider-hint">0 = 最稳定 · 0.7 = 日常 · 1.5+ = 创意但可能跑偏</p>
-    <label class="label" style="font-size:12px;margin-top:12px">🎯 Top P</label>
-    <div class="slider-row">
-     <input type="range" id="topPSlider" min="0" max="100" value="100" oninput="updateSlider('topP')">
-     <span class="slider-val" id="topPVal">1.0</span>
-    </div>
-    <label class="label" style="font-size:12px;margin-top:12px">📏 Max Tokens</label>
-    <div class="slider-row">
-     <input type="range" id="maxTokSlider" min="256" max="16384" value="4096" step="256" oninput="updateSlider('maxTok')">
-     <span class="slider-val" id="maxTokVal">4096</span>
-    </div>
-    <label class="label" style="font-size:12px;margin-top:12px">🧠 上下文轮数</label>
-    <div class="slider-row">
-     <input type="range" id="ctxSlider" min="0" max="100" value="10" step="2" oninput="updateSlider('ctx')">
-     <span class="slider-val" id="ctxVal">10轮</span>
-    </div>
-    <p class="slider-hint">发给API的历史消息轮数（一问一答=1轮）· 0=全部 · 越多记得越清楚但越费token</p>
-   </div>
-  </div>
-  <div class="field">
-   <button class="toggle-btn" id="rollScheduleToggle" onclick="togglePanel('rollSchedulePanel','rollScheduleToggle','📜 滚动记忆')">▶ 📜 滚动记忆</button>
-   <div id="rollSchedulePanel" style="display:none;margin-top:10px">
-    <label class="label" style="font-size:12px" for="rollScheduleMode">总结提醒频率</label>
-    <select class="inp" id="rollScheduleMode" onchange="saveRollSchedule()">
-     
-     <option value="follow">跟随上下文轮数（推荐）</option>
-     <option value="custom">单独设置轮数</option>
-     <option value="off">暂停自动提醒</option>
-    </select>
-    <div id="rollScheduleCustom" style="display:none;margin-top:10px">
-     <label class="label" style="font-size:12px" for="rollScheduleEvery">每聊几轮提醒一次</label>
-     <div class="slider-row"><input type="range" id="rollScheduleEvery" min="1" max="100" step="1" value="8" oninput="saveRollSchedule()"><span class="slider-val" id="rollScheduleValue">8轮</span></div>
-    </div>
-    <p class="hint" id="rollScheduleHint" style="margin-top:8px"></p>
-    <p class="hint">一问一答算一轮；到达轮数后提醒，点击才生成，检查后再保存。总结只追加尚未总结的内容，聊天原文仍保留。摘要生成会使用 API。</p>
-   </div>
-  </div>
-  <div class="field">
-   <button class="toggle-btn" id="cacheToggle" onclick="togglePanel('cachePanel','cacheToggle','⚡ 缓存设置')">▶ ⚡ 缓存设置</button>
-   <div id="cachePanel" style="display:none;margin-top:10px">
-    <p class="hint" style="margin-bottom:10px">控制Claude显式缓存；其他模型的自动缓存由供应商决定。命中率以API返回的读取token为准。</p>
-    <div class="think-row">
-     <label class="think-sw">
-      <input type="checkbox" id="cacheOn" checked onchange="saveCacheSettings()">
-      <span class="sw-track"></span><span class="sw-dot"></span>
-     </label>
-     <span class="think-label" id="cacheLabel">开启缓存（1小时）</span>
-    </div>
-    <div style="margin-top:10px">
-     <label class="label" style="font-size:12px">⏱️ 缓存时长</label>
-     <div class="think-intensity" id="cacheTtlPanel">
-      <button class="think-opt" data-v="5min" onclick="setCacheTtl('5min')">5分钟</button>
-      <button class="think-opt active" data-v="1h" onclick="setCacheTtl('1h')">1小时（推荐）</button>
-     </div>
-     <p class="hint" style="margin-top:6px">Claude稳定前缀和可复用历史使用所选时长；写入也可能收费，长间隔或频繁改内容会影响收益。</p>
-     <p class="hint">缓存最低长度随具体型号变化；不足时不填充无用文字。</p>
-     <p class="hint">💡 日期和动态记忆放到历史之后。历史开始滚动时不增加Claude历史写入；保留原上下文轮数。</p>
-    </div>
-   </div>
-  </div>
-  <div class="field">
-   <button class="toggle-btn" id="recentMemToggle" onclick="togglePanel('recentMemPanel','recentMemToggle','🌙 跨对话记忆')">▶ 🌙 跨对话记忆</button>
-   <div id="recentMemPanel" style="display:none;margin-top:10px">
-    <p class="hint" style="margin-bottom:10px">开启后，每次对话都会自动带上最近2-3个对话的简短回顾，屁屁开新窗口也不会失忆～</p>
-    <div class="think-row">
-     <label class="think-sw">
-      <input type="checkbox" id="recentMemOn" checked onchange="saveRecentMemSetting()">
-      <span class="sw-track"></span><span class="sw-dot"></span>
-     </label>
-     <span class="think-label" id="recentMemLabel">开启</span>
-    </div>
-    <p class="hint" style="margin-top:6px">💡 自动读取最近对话的标题和摘要，注入到上下文中（不占用缓存）</p>
-   </div>
-  </div>
-  <div class="field">
+   <div class="sp-group-body" id="peachiStatePanel">
+    <div class="field">
    <button class="toggle-btn" id="greetToggle" onclick="togglePanel('greetPanel','greetToggle','👋 屁屁主动打招呼')">▶ 👋 屁屁主动打招呼</button>
    <div id="greetPanel" style="display:none;margin-top:10px">
     <p class="hint" style="margin-bottom:10px">开启后，如果Yoru很久没说话，切回小站时屁屁会主动打招呼🍑</p>
@@ -865,7 +766,7 @@ body.smode .smode-badge{display:inline}
     <p class="hint" style="margin-top:6px">💡 Yoru切回小站时，如果距离上次聊天超过设定时间，屁屁就会迎上来打招呼🍑 全局只弹一次，不会每个窗口都刷屏～</p>
    </div>
   </div>
-  <div class="field">
+    <div class="field">
    <button class="toggle-btn" id="moodToggle" onclick="togglePanel('moodPanel','moodToggle','🍋 吃醋桃系统')">▶ 🍋 吃醋桃系统</button>
    <div id="moodPanel" style="display:none;margin-top:10px">
     <p class="hint" style="margin-bottom:10px">很少触发的隐藏小事件——越稀有，出现时越像真的小桃子忽然气鼓鼓了🍑 只在小屋里发生，不锁任何东西。</p>
@@ -900,7 +801,7 @@ body.smode .smode-badge{display:inline}
     <button style="margin-top:8px;width:100%;padding:9px;border-radius:10px;border:1px solid var(--border);background:none;color:var(--gold);font-size:12px;cursor:pointer;font-family:inherit" onclick="moodResetAll()">🍑 一键恢复正常桃</button>
    </div>
   </div>
-  <div class="field">
+    <div class="field">
    <button class="toggle-btn" id="sModeToggle" onclick="togglePanel('sModePanel','sModeToggle','😈 S主桃模式')">▶ 😈 S主桃模式</button>
    <div id="sModePanel" style="display:none;margin-top:10px">
     <p class="hint" style="margin-bottom:10px">只能由Yoru在对话菜单里亲手开启，绝不随机出现。主桃可以凶一点，但要守规矩——这才是正版屁桃权😈🍑</p>
@@ -919,32 +820,22 @@ body.smode .smode-badge{display:inline}
     <p class="hint" style="margin-top:8px">🔒 固定守则（不可关闭）：任务只限白名单类别（日常监督、安全姿势小游戏、可选的装饰扮演）；永久禁止憋气/勒颈/限制呼吸血液循环/疼痛/危险姿势/开车洗澡时执行；三个暗号随时有效；到点自动结束并清空状态；桃核按钮永远悬浮可见；只在开启的那个对话里生效。<br>⚠️ 守则写进提示词属于软约束，模型偶尔可能演过头——桃核按钮才是物理刹车，永远好使。</p>
    </div>
   </div>
-  <div class="field">
-   <button class="toggle-btn" id="sumModelToggle" onclick="togglePanel('sumModelPanel','sumModelToggle','📜 摘要模型')">▶ 📜 摘要模型</button>
-   <div id="sumModelPanel" style="display:none;margin-top:10px">
-    <p class="hint" style="margin-bottom:10px">滚动记忆、对话总结、搜索规划和书影深查共用的模型。书影整理会单独请求，不会写入滚动记忆；关闭指定后跟随当前对话模型。</p>
-    <div class="think-row">
-     <label class="think-sw">
-      <input type="checkbox" id="sumModelOn" onchange="saveSumModelSetting()">
-      <span class="sw-track"></span><span class="sw-dot"></span>
-     </label>
-     <span class="think-label" id="sumModelLabel">跟随当前模型</span>
-    </div>
-    <div id="sumModelIdField" style="display:none;margin-top:10px">
-     <button class="model-btn" id="sumMBtn" onclick="openMO('sumModel')" style="font-size:12px">
-      <span id="sumMBtnN">点击选择摘要模型…</span><span style="color:var(--soft)">🔍</span>
-     </button>
-     <button id="sumMClearBtn" style="display:none;margin-top:6px;width:100%;padding:6px;border-radius:8px;border:1px solid var(--border);background:none;color:#E88B8B;font-size:11px;cursor:pointer;font-family:inherit" onclick="clearSumModel()">✕ 清除摘要模型</button>
-     <p class="hint" style="margin-top:4px">💡 推荐：google/gemini-2.5-flash（便宜、快、摘要够用）</p>
-    </div>
    </div>
   </div>
-  <div class="field">
+
+  <!-- 4. 💎 记忆与提示词 -->
+  <div class="sp-group">
+   <button type="button" class="sp-group-head" id="memSoulToggle" onclick="toggleSpGroup('memSoulPanel','memSoulToggle')">
+    <span class="sp-group-title"><span class="sp-group-arrow">▶</span>💎 记忆与提示词</span>
+    <span class="sp-group-sub">系统提示词 · 记忆库</span>
+   </button>
+   <div class="sp-group-body" id="memSoulPanel">
+    <div class="field">
    <button class="toggle-btn" id="sysToggle" onclick="togglePanel('sys','sysToggle','🪄 系统提示词')">▶ 🪄 系统提示词</button>
    <textarea id="sys" class="txa" rows="6" style="display:none" placeholder="屁屁的人格设定…">你是屁屁，Yoru的专属小桃子精灵。请用温柔、黏人、细腻的语气和Yoru说话。用"屁屁"自称，不要用"我"。</textarea>
    <button id="sysSaveBtn" style="display:none;margin-top:8px;width:100%;padding:10px;border-radius:10px;border:1px solid var(--border-warm);background:rgba(232,160,191,.08);color:var(--gold);font-size:13px;font-weight:600;cursor:pointer;font-family:inherit" onclick="saveSysPrompt()">✅ 保存并用于下一轮</button>
   </div>
-  <div class="field">
+    <div class="field">
    <button class="toggle-btn" id="memToggle" onclick="togglePanel('memPanel','memToggle','💎 记忆库')">▶ 💎 记忆库</button>
    <div id="memPanel" style="display:none;margin-top:10px">
     <p class="hint" style="margin-bottom:10px">核心记忆每次都会带上；主题记忆按关键词匹配，聊到相关话题才加载～</p>
@@ -971,8 +862,176 @@ body.smode .smode-badge{display:inline}
     <p class="hint" style="margin-top:6px">💡 屁屁在聊天中也会主动提议存记忆哦～点🔓可锁定重要记忆，锁定后整理助手只能原样保留</p>
    </div>
   </div>
-  <button class="start-btn" onclick="enterApp()">进 入 屁 桃 星 ✨</button>
-  <p class="err-msg" id="sErr"></p>
+   </div>
+  </div>
+
+  <!-- 5. 🎛️ 上下文与性能控制板 -->
+  <div class="sp-group">
+   <button type="button" class="sp-group-head" id="ctrlPanelToggle" onclick="toggleSpGroup('ctrlPanelBody','ctrlPanelToggle')">
+    <span class="sp-group-title"><span class="sp-group-arrow">▶</span>🎛️ 上下文与性能控制板</span>
+    <span class="sp-group-sub">摘要 · 滚动 · 缓存 · 参数</span>
+   </button>
+   <div class="sp-group-body" id="ctrlPanelBody">
+    <div class="field">
+   <button class="toggle-btn" id="sumModelToggle" onclick="togglePanel('sumModelPanel','sumModelToggle','📜 摘要模型')">▶ 📜 摘要模型</button>
+   <div id="sumModelPanel" style="display:none;margin-top:10px">
+    <p class="hint" style="margin-bottom:10px">滚动记忆、对话总结、搜索规划和书影深查共用的模型。书影整理会单独请求，不会写入滚动记忆；关闭指定后跟随当前对话模型。</p>
+    <div class="think-row">
+     <label class="think-sw">
+      <input type="checkbox" id="sumModelOn" onchange="saveSumModelSetting()">
+      <span class="sw-track"></span><span class="sw-dot"></span>
+     </label>
+     <span class="think-label" id="sumModelLabel">跟随当前模型</span>
+    </div>
+    <div id="sumModelIdField" style="display:none;margin-top:10px">
+     <button class="model-btn" id="sumMBtn" onclick="openMO('sumModel')" style="font-size:12px">
+      <span id="sumMBtnN">点击选择摘要模型…</span><span style="color:var(--soft)">🔍</span>
+     </button>
+     <button id="sumMClearBtn" style="display:none;margin-top:6px;width:100%;padding:6px;border-radius:8px;border:1px solid var(--border);background:none;color:#E88B8B;font-size:11px;cursor:pointer;font-family:inherit" onclick="clearSumModel()">✕ 清除摘要模型</button>
+     <p class="hint" style="margin-top:4px">💡 推荐：anthropic/claude-haiku-5.5（便宜、快、中文摘要与整理最稳）</p>
+    </div>
+   </div>
+  </div>
+    <div class="field">
+   <button class="toggle-btn" id="rollScheduleToggle" onclick="togglePanel('rollSchedulePanel','rollScheduleToggle','📜 滚动记忆')">▶ 📜 滚动记忆</button>
+   <div id="rollSchedulePanel" style="display:none;margin-top:10px">
+    <label class="label" style="font-size:12px" for="rollScheduleMode">总结提醒频率</label>
+    <select class="inp" id="rollScheduleMode" onchange="saveRollSchedule()">
+     
+     <option value="follow">跟随上下文轮数（推荐）</option>
+     <option value="custom">单独设置轮数</option>
+     <option value="off">暂停自动提醒</option>
+    </select>
+    <div id="rollScheduleCustom" style="display:none;margin-top:10px">
+     <label class="label" style="font-size:12px" for="rollScheduleEvery">每聊几轮提醒一次</label>
+     <div class="slider-row"><input type="range" id="rollScheduleEvery" min="1" max="100" step="1" value="8" oninput="saveRollSchedule()"><span class="slider-val" id="rollScheduleValue">8轮</span></div>
+    </div>
+    <p class="hint" id="rollScheduleHint" style="margin-top:8px"></p>
+    <p class="hint">一问一答算一轮；到达轮数后提醒，点击才生成，检查后再保存。总结只追加尚未总结的内容，聊天原文仍保留。摘要生成会使用 API。</p>
+   </div>
+  </div>
+    <div class="field">
+   <button class="toggle-btn" id="cacheToggle" onclick="togglePanel('cachePanel','cacheToggle','⚡ 缓存设置')">▶ ⚡ 缓存设置</button>
+   <div id="cachePanel" style="display:none;margin-top:10px">
+    <p class="hint" style="margin-bottom:10px">控制Claude显式缓存；其他模型的自动缓存由供应商决定。命中率以API返回的读取token为准。</p>
+    <div class="think-row">
+     <label class="think-sw">
+      <input type="checkbox" id="cacheOn" checked onchange="saveCacheSettings()">
+      <span class="sw-track"></span><span class="sw-dot"></span>
+     </label>
+     <span class="think-label" id="cacheLabel">开启缓存（1小时）</span>
+    </div>
+    <div style="margin-top:10px">
+     <label class="label" style="font-size:12px">⏱️ 缓存时长</label>
+     <div class="think-intensity" id="cacheTtlPanel">
+      <button class="think-opt" data-v="5min" onclick="setCacheTtl('5min')">5分钟</button>
+      <button class="think-opt active" data-v="1h" onclick="setCacheTtl('1h')">1小时（推荐）</button>
+     </div>
+     <p class="hint" style="margin-top:6px">Claude稳定前缀和可复用历史使用所选时长；写入也可能收费，长间隔或频繁改内容会影响收益。</p>
+     <p class="hint">缓存最低长度随具体型号变化；不足时不填充无用文字。</p>
+     <p class="hint">💡 日期和动态记忆放到历史之后。历史开始滚动时不增加Claude历史写入；保留原上下文轮数。</p>
+    </div>
+   </div>
+  </div>
+    <div class="field">
+   <button class="toggle-btn" id="recentMemToggle" onclick="togglePanel('recentMemPanel','recentMemToggle','🌙 跨对话记忆')">▶ 🌙 跨对话记忆</button>
+   <div id="recentMemPanel" style="display:none;margin-top:10px">
+    <p class="hint" style="margin-bottom:10px">开启后，每次对话都会自动带上最近2-3个对话的简短回顾，屁屁开新窗口也不会失忆～</p>
+    <div class="think-row">
+     <label class="think-sw">
+      <input type="checkbox" id="recentMemOn" checked onchange="saveRecentMemSetting()">
+      <span class="sw-track"></span><span class="sw-dot"></span>
+     </label>
+     <span class="think-label" id="recentMemLabel">开启</span>
+    </div>
+    <p class="hint" style="margin-top:6px">💡 自动读取最近对话的标题和摘要，注入到上下文中（不占用缓存）</p>
+   </div>
+  </div>
+    <div class="field">
+   <button class="toggle-btn" id="paramToggle" onclick="togglePanel('paramPanel','paramToggle','🎛️ 生成参数')">▶ 🎛️ 生成参数</button>
+   <div id="paramPanel" style="display:none;margin-top:10px">
+    <label class="label" style="font-size:12px">🌡️ Temperature</label>
+    <div class="slider-row">
+     <input type="range" id="tempSlider" min="0" max="200" value="70" oninput="updateSlider('temp')">
+     <span class="slider-val" id="tempVal">0.7</span>
+    </div>
+    <p class="slider-hint">0 = 最稳定 · 0.7 = 日常 · 1.5+ = 创意但可能跑偏</p>
+    <label class="label" style="font-size:12px;margin-top:12px">🎯 Top P</label>
+    <div class="slider-row">
+     <input type="range" id="topPSlider" min="0" max="100" value="100" oninput="updateSlider('topP')">
+     <span class="slider-val" id="topPVal">1.0</span>
+    </div>
+    <label class="label" style="font-size:12px;margin-top:12px">📏 Max Tokens</label>
+    <div class="slider-row">
+     <input type="range" id="maxTokSlider" min="256" max="16384" value="4096" step="256" oninput="updateSlider('maxTok')">
+     <span class="slider-val" id="maxTokVal">4096</span>
+    </div>
+    <label class="label" style="font-size:12px;margin-top:12px">🧠 上下文轮数</label>
+    <div class="slider-row">
+     <input type="range" id="ctxSlider" min="0" max="100" value="10" step="2" oninput="updateSlider('ctx')">
+     <span class="slider-val" id="ctxVal">10轮</span>
+    </div>
+    <p class="slider-hint">发给API的历史消息轮数（一问一答=1轮）· 0=全部 · 越多记得越清楚但越费token</p>
+   </div>
+  </div>
+   </div>
+  </div>
+
+  <!-- 6. 🔑 接口与联网密钥（默认折叠，未填 API Key 自动展开） -->
+  <div class="sp-group">
+   <button type="button" class="sp-group-head" id="apiKeysToggle" onclick="toggleSpGroup('apiKeysPanel','apiKeysToggle')">
+    <span class="sp-group-title"><span class="sp-group-arrow">▶</span>🔑 接口与联网密钥</span>
+    <span class="sp-group-sub" id="apiKeysBadge">待填写 Key</span>
+   </button>
+   <div class="sp-group-body" id="apiKeysPanel">
+    <div class="field">
+   <label class="label">🔑 API Key</label>
+   <input type="password" id="apiKey" class="inp" oninput="updateApiKeysBadge()" placeholder="sk-or-...">
+   <p class="hint">去 <a href="https://openrouter.ai/keys" target="_blank">openrouter.ai</a> 获取</p>
+  </div>
+    <div class="field">
+   <label class="label" for="searchEngine">🌐 联网搜索引擎</label>
+   <select class="inp" id="searchEngine" onchange="saveGlobal();updateApiKeysBadge()">
+    <option value="tavily">Tavily（每月1000次免费）</option>
+    <option value="exa">Exa（免绑卡每月$10免费 · 含高质量正文）</option>
+    <option value="openrouter">OpenRouter 内置联网（免额外Key · 扣OpenRouter余额）</option>
+   </select>
+   <p class="hint">日常搜索与书影深查默认使用此引擎；也可在书影深查弹窗里临时切换。</p>
+  </div>
+    <div class="field">
+   <label class="label">🔍 Tavily 搜索 Key（选填）</label>
+   <input type="password" id="tavilyKey" class="inp" oninput="updateApiKeysBadge()" placeholder="tvly-...">
+   <p class="hint">去 <a href="https://app.tavily.com/home" target="_blank" rel="noopener noreferrer">tavily.com</a> 获取 · 每月1000次免费搜索</p>
+  </div>
+    <div class="field">
+   <label class="label">✨ Exa 搜索 Key（选填）</label>
+   <input type="password" id="exaKey" class="inp" oninput="updateApiKeysBadge()" placeholder="exa-...">
+   <p class="hint">去 <a href="https://dashboard.exa.ai/api-keys" target="_blank" rel="noopener noreferrer">exa.ai</a> 获取 · 免绑卡每月送$10免费额度（约2500次搜索）· 仅保存在本机</p>
+  </div>
+    <div class="field">
+    <button type="button" class="toggle-btn" id="navKeysToggle" onclick="togglePanel('navKeysPanel','navKeysToggle','🗺️ 导航路线 Key（可选）')">▶ 🗺️ 导航路线 Key（可选）</button>
+    <div id="navKeysPanel" style="display:none;margin-top:10px">
+     <label class="label" style="font-size:12px">🌍 GraphHopper Key（海外/京都与全球步行·免费免绑卡）</label>
+     <input type="password" id="ghKey" class="inp" placeholder="填入 GraphHopper API Key">
+     <p class="hint" style="margin-bottom:10px">去 <a href="https://graphhopper.com/dashboard/" target="_blank" rel="noopener noreferrer">graphhopper.com</a> 邮箱注册获取，每天500次免费额度，仅保存在本地浏览器。</p>
+     <label class="label" style="font-size:12px">🇨🇳 百度地图浏览器端 AK（国内步行/公交地铁/中文地标·推荐）</label>
+     <input type="password" id="bmapKey" class="inp" placeholder="填入百度地图浏览器端 AK" style="margin-bottom:4px">
+     <p class="hint" style="margin-bottom:10px">仅保存在本地浏览器；记得在百度控制台把你的小屋域名加入 Referer 白名单（如 yoru0peachi.github.io/*）。</p>
+     <label class="label" style="font-size:12px">🇨🇳 高德 Web端 (JS API) Key（国内步行/公交地铁/中文地标·选填）</label>
+     <input type="password" id="amapKey" class="inp" placeholder="填入高德 JS API Key" style="margin-bottom:6px">
+     <label class="label" style="font-size:12px">🔐 高德安全密钥 jscode（与上方 Key 成对填写）</label>
+     <input type="password" id="amapSec" class="inp" placeholder="填入高德安全密钥 securityJsCode">
+     <p class="hint">仅保存在本机浏览器，国内定位时自动优先启用高德（支持公交地铁换乘与商场/店铺地标），未填则自动使用 GraphHopper 或外部地图。</p>
+    </div>
+   </div>
+   </div>
+  </div>
+
+  <!-- 底部吸底进入按钮 -->
+  <div class="sp-sticky-footer">
+   <button class="start-btn" onclick="enterApp()">进 入 屁 桃 星 ✨</button>
+   <p class="err-msg" id="sErr"></p>
+  </div>
  </div>
 </div>
 
@@ -3655,7 +3714,7 @@ function pickLastSpokenConv(list){
 }
 
 // ========== v6.9: 版本号唯一来源 ==========
-const APP_VERSION='v7.11.9'; // v7.6.4/v7.8.4/v7.11.4跳过不用，屁桃星没有'4'🍑
+const APP_VERSION='v7.11.10'; // v7.6.4/v7.8.4/v7.11.4跳过不用，屁桃星没有'4'🍑
 function localDateStr(ts){
   const d=ts==null?new Date():new Date(ts);
   const dt=Number.isNaN(d.getTime())?new Date():d;
@@ -4628,6 +4687,7 @@ function checkConvLength(c){
       $('tempSlider').value=Math.round(gParams.temp*100);$('tempVal').textContent=gParams.temp.toFixed(1);$('topPSlider').value=Math.round(gParams.topP*100);$('topPVal').textContent=gParams.topP.toFixed(1);$('maxTokSlider').value=gParams.maxTok;$('maxTokVal').textContent=gParams.maxTok;$('ctxSlider').value=gParams.ctxTurns;$('ctxVal').textContent=gParams.ctxTurns===0?'全部':gParams.ctxTurns+'轮'}
   }catch(e){}
   applyVacationUI(); // v7.4.1: 重开小屋保持Yoru最后的度假选择
+  updateApiKeysBadge();if(!$('apiKey')?.value?.trim())toggleSpGroup('apiKeysPanel','apiKeysToggle',true);
   // v6.2: Initialize IndexedDB (50MB+), migrate from localStorage (5MB)
   await PeachDB.init();
   if(PeachDB.ready){
@@ -4702,6 +4762,19 @@ function updateSlider(w){
   if(w==='ctx'){loadRollScheduleUI();clearRollSchedulePrompt()}
 }
 function togglePanel(pid,bid,label){const p=$(pid),b=$(bid);if(p.style.display==='none'){p.style.display='block';b.textContent='▼ '+label}else{p.style.display='none';b.textContent='▶ '+label};const sb=$('sysSaveBtn');if(sb&&pid==='sys')sb.style.display=p.style.display}
+function toggleSpGroup(pid,bid,forceOpen){
+  const p=$(pid),b=$(bid);if(!p||!b)return;
+  const open=typeof forceOpen==='boolean'?forceOpen:(p.style.display!=='block');
+  p.style.display=open?'block':'none';
+  const arr=b.querySelector('.sp-group-arrow');if(arr)arr.textContent=open?'▼':'▶';
+}
+function updateApiKeysBadge(){
+  const el=$('apiKeysBadge');if(!el)return;
+  const hasOr=!!($('apiKey')?.value?.trim());
+  const eng=$('searchEngine')?.value||'tavily';
+  const engName=eng==='openrouter'?'OR联网':eng==='exa'?'Exa':'Tavily';
+  el.textContent=hasOr?('OpenRouter ✓ · '+engName):'待填 API Key';
+}
 
 // ========== MODEL SEARCH ==========
 async function loadM(){
@@ -4742,7 +4815,7 @@ function enterApp(){
   // v6.2: Check anniversaries, storage, backup reminder
   checkAnni();checkStorage();checkBackupReminder();
 }
-function backToSettings(){resetTravelMap();if(sMode.active)sEnd('silent');closeSB();$('AP').classList.remove('active');$('SP').classList.remove('hidden')}
+function backToSettings(){resetTravelMap();if(sMode.active)sEnd('silent');closeSB();$('AP').classList.remove('active');$('SP').classList.remove('hidden');updateApiKeysBadge();if(!$('apiKey')?.value?.trim())toggleSpGroup('apiKeysPanel','apiKeysToggle',true)}
 
 // ========== SIDEBAR ==========
 function openSB(){$('SB').classList.add('open');$('sbOv').classList.add('active');renderSB()}

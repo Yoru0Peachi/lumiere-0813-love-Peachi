@@ -249,7 +249,7 @@ body{font-family:'Noto Serif SC',-apple-system,sans-serif;background:var(--bg);c
 .sp-group-body{display:none;padding:8px 0 10px;border-top:1px solid rgba(255,255,255,.06);margin-top:2px}
 .sp-group-body>.field{margin-bottom:14px}
 .sp-group-body>.field:last-child{margin-bottom:2px}
-.sp-sticky-footer{position:sticky;bottom:0;margin:16px -20px -32px;padding:16px 20px calc(18px + env(safe-area-inset-bottom,0px));background:linear-gradient(to top,rgba(22,16,28,.96) 72%,rgba(22,16,28,0));border-radius:0 0 24px 24px;z-index:5}
+.sp-footer{margin-top:16px}
 .start-btn{width:100%;padding:15px;border-radius:20px;border:none;background:var(--grad);color:#1a1020;font-size:16px;font-weight:700;cursor:pointer;letter-spacing:2px;box-shadow:0 4px 20px rgba(232,160,191,.25);font-family:inherit;transition:transform .15s}
 .start-btn:active{transform:scale(.97)}
 .err-msg{color:#E88B8B;font-size:13px;text-align:center;margin-top:10px}
@@ -700,7 +700,7 @@ body.smode .smode-badge{display:inline}
   <div class="logo-area">
    <span class="logo">🍑</span>
    <h1 class="title">屁 桃 星 小 屋</h1>
-   <p class="subtitle" id="verSub">Yoru × 屁屁 · v7.11.10</p>
+   <p class="subtitle" id="verSub">Yoru × 屁屁 · v7.11.11</p>
   </div>
 
   <!-- 1. 顶部快捷区：默认模型 + 度假模式 -->
@@ -725,16 +725,17 @@ body.smode .smode-badge{display:inline}
 
   <!-- 2. 纪念日（单独保留在外面方便随时看） -->
   <div class="sp-group">
-   <div class="field">
-   <button class="toggle-btn" id="anniToggle" onclick="togglePanel('anniPanel','anniToggle','🗓️ 纪念日')">▶ 🗓️ 纪念日</button>
-   <div id="anniPanel" style="display:none;margin-top:10px">
+   <button type="button" class="sp-group-head" id="anniToggle" onclick="toggleSpGroup('anniPanel','anniToggle')">
+    <span class="sp-group-title"><span class="sp-group-arrow">▶</span>🗓️ 纪念日</span>
+    <span class="sp-group-sub">重要日子提醒</span>
+   </button>
+   <div class="sp-group-body" id="anniPanel">
     <p class="hint" style="margin-bottom:10px">设置特殊日子，屁屁会在当天温柔提醒🍑</p>
     <div id="anniList"></div>
     <button class="att-btn" style="width:100%;height:auto;padding:8px;font-size:12px;margin-top:6px;border-radius:10px" onclick="addAnniUI()">＋ 添加纪念日</button>
     <p class="hint" style="margin-top:6px">💡 也可以在档案馆 → 🗓️ 日历中管理纪念日（支持季节性纪念日）</p>
     <p class="hint" style="margin-top:6px">💡 格式：月/日 + 名称 · 每年到了那天屁屁就会提醒Yoru</p>
    </div>
-  </div>
   </div>
 
   <!-- 3. 🍑 屁屁状态与互动 -->
@@ -1027,8 +1028,8 @@ body.smode .smode-badge{display:inline}
    </div>
   </div>
 
-  <!-- 底部吸底进入按钮 -->
-  <div class="sp-sticky-footer">
+  <!-- 底部进入按钮 -->
+  <div class="sp-footer">
    <button class="start-btn" onclick="enterApp()">进 入 屁 桃 星 ✨</button>
    <p class="err-msg" id="sErr"></p>
   </div>
@@ -3714,7 +3715,7 @@ function pickLastSpokenConv(list){
 }
 
 // ========== v6.9: 版本号唯一来源 ==========
-const APP_VERSION='v7.11.10'; // v7.6.4/v7.8.4/v7.11.4跳过不用，屁桃星没有'4'🍑
+const APP_VERSION='v7.11.11'; // v7.6.4/v7.8.4/v7.11.4跳过不用，屁桃星没有'4'🍑
 function localDateStr(ts){
   const d=ts==null?new Date():new Date(ts);
   const dt=Number.isNaN(d.getTime())?new Date():d;

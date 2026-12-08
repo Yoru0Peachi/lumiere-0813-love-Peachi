@@ -701,7 +701,7 @@ body.smode .smode-badge{display:inline}
   <div class="logo-area">
    <span class="logo">🍑</span>
    <h1 class="title">屁 桃 星 小 屋</h1>
-   <p class="subtitle" id="verSub">Yoru × 屁屁 · v7.11.15</p>
+   <p class="subtitle" id="verSub">Yoru × 屁屁 · v7.11.16</p>
   </div>
 
   <!-- 1. 顶部快捷区：默认模型 + 度假模式 -->
@@ -3735,7 +3735,7 @@ function pickLastSpokenConv(list){
 }
 
 // ========== v6.9: 版本号唯一来源 ==========
-const APP_VERSION='v7.11.15'; // v7.6.4/v7.8.4/v7.11.4跳过不用，屁桃星没有'4'🍑
+const APP_VERSION='v7.11.16'; // v7.6.4/v7.8.4/v7.11.4跳过不用，屁桃星没有'4'🍑
 function localDateStr(ts){
   const d=ts==null?new Date():new Date(ts);
   const dt=Number.isNaN(d.getTime())?new Date():d;
@@ -6467,7 +6467,7 @@ function linkSearchCitations(html,sources){
   });
   return root.innerHTML;
 }
-// v7.11.15: Let Markdown own code spans/fences; only actual SVG tokens become pictures.
+// v7.11.16: Let Markdown own code spans/fences; only actual SVG tokens become pictures.
 // SVG is rendered as an image so its CSS, IDs and links cannot alter the app document.
 var messageMarkdownParser;
 function renderMessageSvg(svg,block){
@@ -6491,7 +6491,7 @@ function getMessageMarkdownParser(){
   if(messageMarkdownParser)return messageMarkdownParser;
   function svgExtension(level){return {
     name:level==='block'?'peachiSvgBlock':'peachiSvgInline',level,
-    start(src){const m=(level==='block'?/(?:^|\n) {0,3}<(?:svg|antArtifact)\b/i:/<(?:svg|antArtifact)\b/i).exec(src);return m?m.index+(m[0][0]==='\n'?1:0):undefined},
+    start(src){const m=(level==='block'?/\n {0,3}<(?:svg|antArtifact)\b/i:/<(?:svg|antArtifact)\b/i).exec(src);return m?m.index+(m[0][0]==='\n'?1:0):undefined},
     tokenizer(src){
       const lead=level==='block'?/^ {0,3}(?:<antArtifact\b[^>]*>\s*)?<svg\b/i:/^(?:<antArtifact\b[^>]*>\s*)?<svg\b/i;
       if(!lead.test(src))return;
@@ -6600,9 +6600,8 @@ function render(){
       if(timeStr)meta.push(timeStr);
       let thinkHtml='';
       if(m.thinking){const tid='think_'+i;thinkHtml=`<div class="think-block"><button class="think-toggle" onclick="toggleThinkBlock('${tid}')">🍑 屁屁在认真想… ▾</button><div class="think-content" id="${tid}">${esc(m.thinking)}</div></div>`}
-      // Detect HTML in response for preview
-      const hasHtml=m.content&&(m.content.includes('<!DOCTYPE html>')||m.content.includes('<!doctype html>')||/```html\s*\n[\s\S]*<html[\s>]/i.test(m.content));
-      const prevBtn=hasHtml?`<button class="html-prev-btn" onclick="previewHtml(${i})">🍑 打开预览</button>`:'';
+      const works=extractPreviewWorks(m.content||'');
+      const prevBtn=works.map((work,n)=>`<button class="html-prev-btn" onclick="previewHtml(${i},${n})">🍑 打开${work.kind==='svg'?'SVG':'HTML'}沙盒${works.length>1?' '+(n+1):''}</button>`).join('');
       // v5.9: Show loading dots if content is empty (streaming in progress)
       const bubbleContent=m.content?md(m.content,citationSources(msgs,i)):'<span class="ldots"><span>●</span><span>●</span><span>●</span></span>';
       const bmClass=m.bookmarked?'bookmarked':'';
@@ -6678,26 +6677,67 @@ function render(){
   else el.scrollTop=el.scrollHeight;
 }
 
-// ========== HTML PREVIEW ==========
-function previewHtml(i){
-  const content=curMsgs()[i]?.content||'';
-  let html='';
-  const codeMatch=content.match(/```html\s*\n([\s\S]*?)```/i);
-  if(codeMatch)html=codeMatch[1];
-  else{const docMatch=content.match(/(<!DOCTYPE html>[\s\S]*<\/html>)/i);if(docMatch)html=docMatch[1]}
-  if(!html){alert('没有找到完整的HTML代码 🍑');return}
-  // v6.3.1: 安全增强 — 默认禁脚本，手动确认后才开
-  const hasScript=/<script[\s>]/i.test(html);
-  const sandboxAttr=hasScript&&confirm('🍑 这段HTML包含脚本代码，要允许运行吗？\n\n允许 = 可交互（小游戏等）\n取消 = 纯静态预览（更安全）')?'sandbox="allow-scripts"':'sandbox=""';
-  const blob=new Blob([html],{type:'text/html'});
-  const url=URL.createObjectURL(blob);
-  const w=window.open('','_blank');
-  if(!w){alert('请允许弹出窗口 🍑');URL.revokeObjectURL(url);return}
-  // v6.3.1: 断开opener引用，防止子窗口访问主页面
-  w.opener=null;
-  w.document.write(`<!DOCTYPE html><html><head><title>🍑 屁桃星预览</title><style>*{margin:0;padding:0}body{background:#0D0B1A}iframe{width:100%;height:100vh;border:none}</style></head><body><iframe src="${url}" ${sandboxAttr}></iframe></body></html>`);
-  w.document.close();
-  setTimeout(()=>URL.revokeObjectURL(url),60000);
+// ========== Isolated HTML / SVG preview ==========
+function extractPreviewWorks(content){
+  const works=[];
+  const add=(source,kind)=>{if(source.trim())works.push({source,kind})};
+  try{
+    const tokens=getMessageMarkdownParser().lexer(String(content||''));
+    marked.walkTokens(tokens,token=>{
+      if(token.type==='peachiSvgBlock'||token.type==='peachiSvgInline'){
+        if(token.svg)add(token.svg,'svg');
+      }else if(token.type==='code'){
+        const lang=String(token.lang||'').trim().split(/\s+/)[0].toLowerCase();
+        if(lang==='html'&&/<[a-z!]/i.test(token.text))add(token.text,'html');
+        else if(['svg','xml'].includes(lang)&&/<svg\b[\s\S]*<\/svg\s*>/i.test(token.text))add(token.text,'svg');
+      }else if(token.type==='html'){
+        const text=token.text||token.raw||'';
+        if(/<!doctype\s+html\b|<html[\s>]/i.test(text)&&/<\/html\s*>/i.test(text))add(text,'html');
+        else if(/<svg\b[\s\S]*<\/svg\s*>/i.test(text)){
+          const box=document.createElement('template');box.innerHTML=text;
+          for(const svg of box.content.querySelectorAll('svg'))if(!svg.parentElement?.closest('svg'))add(svg.outerHTML,'svg');
+        }
+      }
+    });
+  }catch(e){}
+  return works;
+}
+function buildPreviewDocument(work){
+  // No same-origin privilege, parent access, popups, downloads or form submission.
+  // CSP blocks external resources and network APIs; only local inline code runs.
+  const policy="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; connect-src 'none'; frame-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'";
+  const head=`<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="${policy}"><style>html,body{margin:0;min-height:100%;}body{background:#fff5f0;}svg{max-width:100%;height:auto;display:block;margin:auto;}</style>`;
+  // Policy precedes all generated markup, including full HTML documents.
+  return '<!DOCTYPE html><html><head>'+head+'</head><body>'+work.source+'</body></html>';
+}
+let previewReturnFocus=null;
+function closeHtmlPreview(){
+  const panel=document.getElementById('peachiPreviewPanel');
+  if(panel)panel.remove(); // Destroy the frame and its running timers.
+  document.removeEventListener('keydown',previewEscape);
+  if(previewReturnFocus?.isConnected)previewReturnFocus.focus();
+  previewReturnFocus=null;
+}
+function previewEscape(e){if(e.key==='Escape')closeHtmlPreview()}
+function previewHtml(i,n=0){
+  const work=extractPreviewWorks(curMsgs()[i]?.content||'')[n];
+  if(!work){alert('没有找到完整的 HTML / SVG 作品 🍑');return}
+  closeHtmlPreview();previewReturnFocus=document.activeElement;
+  const panel=document.createElement('div');panel.id='peachiPreviewPanel';
+  panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-label','作品沙盒预览');
+  panel.style.cssText='position:fixed;inset:0;z-index:100000;background:#0D0B1A;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);';
+  const bar=document.createElement('div');bar.style.cssText='display:flex;align-items:center;gap:12px;padding:12px;color:#E8A0BF;flex-shrink:0';
+  const label=document.createElement('span');label.textContent='🍑 '+work.kind.toUpperCase()+' 沙盒';label.style.flex='1';
+  const close=document.createElement('button');close.className='html-prev-btn';close.textContent='关闭 ✕';close.onclick=closeHtmlPreview;
+  bar.append(label,close);
+  const hint=document.createElement('div');hint.textContent='可点击互动 · 外部联网资源不加载';hint.style.cssText='font-size:12px;color:#b7a8ba;padding:0 12px 10px;';
+  const frame=document.createElement('iframe');frame.title='屁屁的互动作品';
+  frame.setAttribute('sandbox','allow-scripts');frame.referrerPolicy='no-referrer';
+  frame.setAttribute('allow',"camera 'none'; microphone 'none'; geolocation 'none'; clipboard-read 'none'; clipboard-write 'none'");
+  frame.style.cssText='border:0;width:100%;flex:1;min-height:0;background:#fff5f0';
+  frame.srcdoc=buildPreviewDocument(work);
+  panel.append(bar,hint,frame);document.body.appendChild(panel);close.focus();
+  document.addEventListener('keydown',previewEscape);
 }
 
 // ========== v6.4: ARCHIVE (屁桃星档案馆) ==========

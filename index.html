@@ -655,6 +655,15 @@ body.smode .smode-badge{display:inline}
 .travel-head h3{font-size:19px;margin-top:6px;font-weight:600}
 .travel-close{width:40px;height:40px;border-radius:50%;border:1px solid var(--border-warm);background:var(--card);color:var(--gold);font-size:16px;cursor:pointer;flex-shrink:0}
 .travel-body{padding:16px 20px;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.travel-privacy{margin:0 0 12px;padding:10px 13px 12px;border-radius:16px;border:1px solid var(--border-warm);background:var(--card)}
+.travel-consent{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;font-size:15px;color:var(--gold);font-weight:600;cursor:pointer}
+.travel-consent input{appearance:none;-webkit-appearance:none;width:48px;height:28px;border:1px solid var(--border-warm);border-radius:18px;background:#544b59;flex:none;cursor:pointer}
+.travel-consent input:before{content:'';display:block;background:#fff8ed;width:22px;height:22px;margin:2px;border-radius:50%}
+.travel-consent input:checked{background:#a94966;border-color:#f3a9ba}
+.travel-consent input:checked:before{transform:translateX(20px)}
+.travel-consent input:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.travel-privacy .travel-note{margin:3px 0 0;font-size:12px}
+.travel-body button:disabled{opacity:.5;cursor:default}
 .travel-intro{font-size:12px;line-height:1.8;margin-bottom:14px;color:#d5c2ad}
 .travel-actions{display:flex;flex-wrap:wrap;gap:8px}
 .travel-actions button,.travel-provider-grid a{font:inherit;font-size:12px;line-height:1.5;border:1px solid var(--border-warm);border-radius:12px;padding:10px 12px;min-height:44px;background:var(--card);color:var(--gold);cursor:pointer;text-align:center;text-decoration:none}
@@ -704,7 +713,7 @@ body.smode .smode-badge{display:inline}
   <div class="logo-area">
    <span class="logo">🍑</span>
    <h1 class="title">屁 桃 星 小 屋</h1>
-   <p class="subtitle" id="verSub">Yoru × 屁屁 · v7.11.18</p>
+   <p class="subtitle" id="verSub">Yoru × 屁屁 · v7.11.19</p>
   </div>
 
   <!-- 1. 顶部快捷区：默认模型 + 度假模式 -->
@@ -1116,7 +1125,7 @@ body.smode .smode-badge{display:inline}
    <div id="searchRunning" role="status" hidden>🔎 本轮正在联网搜索；下一条消息默认不搜索。</div>
    <div class="search-hint" id="arcHint" style="color:var(--pink)">📚 档案馆已加载 · 屁屁可以看到相关记录</div>
    <div id="saveInd"></div>
-   <div class="sig" id="verSig">Yoru ♡ 屁屁 · 永远在一起 · v7.11.18</div>
+   <div class="sig" id="verSig">Yoru ♡ 屁屁 · 永远在一起 · v7.11.19</div>
   </div>
   <input type="file" id="fInp" style="display:none" multiple onchange="handleF(this)">
  </div>
@@ -1127,9 +1136,14 @@ body.smode .smode-badge{display:inline}
  <section class="travel-sheet" role="dialog" aria-modal="true" aria-labelledby="travelTitle" tabindex="-1">
   <div class="travel-head"><div><span class="travel-eyebrow">YORU × PEACHI · 小小旅行</span><h3 id="travelTitle">🗺️ 一起看地图</h3></div><button type="button" id="travelClose" class="travel-close" onclick="closeTravelMap()" aria-label="收起地图">✕</button></div>
   <div class="travel-body">
-   <p class="travel-intro">看看身边的世界，再把这一站讲给屁屁听 🍑</p>
+   <section class="travel-privacy" aria-label="定位隐私">
+    <label class="travel-consent" for="travelGPSAllowed">📍 允许小屋使用定位<input id="travelGPSAllowed" type="checkbox" role="switch" autocomplete="off" aria-describedby="travelPrivacyHint" onchange="setTravelGPS(this.checked)"></label>
+    <p class="travel-note" id="travelPrivacyHint">已关闭 · 仍可手填起点和终点。开关只管本页，刷新后关闭。</p>
+    <p class="travel-note" id="travelPermission" aria-live="polite"></p>
+    <p class="travel-note" id="travelSavedHint" hidden></p>
+   </section>
    <div class="travel-actions"><button type="button" id="travelLocate" class="travel-primary" onclick="locateTravelMap()">📍 定位一次</button><button type="button" id="travelExpand" onclick="loadTravelMap()">展开附近地图</button><button type="button" onclick="clearAllLocationTraces()">🧹 清空全部位置</button></div>
-   <p class="travel-note">定位只在点击时获取。展开地图会把地图区域交给 OpenStreetMap 加载；打开外部地图会向对应服务传递地点。</p>
+   <p class="travel-note">定位一次只在小屋显示。使用设备位置算路或展开附近地图前，会先询问是否把坐标交给地图服务。手填地点算路也会把所填地点发给地图服务。</p>
    <p id="travelStatus" class="travel-status" role="status" aria-live="polite">还没有定位，也可以直接填写地名。</p>
    <div id="travelMapWrap" class="travel-map-wrap" hidden>
     <iframe id="travelFrame" title="OpenStreetMap 附近地图，可拖动和缩放" referrerpolicy="no-referrer" allow="geolocation 'none'"></iframe>
@@ -1155,7 +1169,7 @@ body.smode .smode-badge{display:inline}
     <div class="nav-plans" id="navPlansBox" hidden></div>
     <div id="navOffRouteBar" class="nav-offroute" hidden>
      <span id="navOffRouteText">⚠️ 好像偏离路线了</span>
-     <button type="button" class="rd-qbtn" onclick="recalcNavRoute()">🔄 重新规划</button>
+     <button type="button" class="rd-qbtn" data-recalc onclick="recalcNavRoute()">🔄 重新规划</button>
     </div>
     <div class="nav-step-now">
      <div class="nav-step-num" id="navStepNum">第 1 步</div>
@@ -1167,24 +1181,24 @@ body.smode .smode-badge{display:inline}
      <button type="button" id="navTrackBtn" onclick="toggleNavTracking()">🛰️ 开启实时陪走</button>
      <button type="button" onclick="navStepMove(-1)">◀ 上一步</button>
      <button type="button" onclick="navStepMove(1)">下一步 ▶</button>
-     <button type="button" onclick="recalcNavRoute()">🔄 重算路线</button>
+     <button type="button" data-recalc onclick="recalcNavRoute()">🔄 重算路线</button>
      <button type="button" onclick="clearNavState()">🧹 结束并清空位置</button>
     </div>
     <details class="nav-steps-list" id="navStepsDetails">
      <summary id="navStepsSummary">📋 查看全部路线步骤</summary>
      <div id="navStepsBody"></div>
     </details>
-    <p class="travel-note" style="margin-top:8px">🔒 位置权限说明：点击「开启实时陪走」才会在本页更新 GPS，随时点「停止定位」立刻关闭；如需彻底撤销网站位置权限，可在 iPhone「设置 → Safari／浏览器 → 位置」中关闭。</p>
+    <p class="travel-note" style="margin-top:8px">🔒 收起地图后实时陪走仍可继续。关闭上方定位开关会停止陪走，旧路线仍保留。小屋无法更改 Safari 或其他网站的定位权限。</p>
    </div>
    <div class="travel-provider-grid">
     <a id="travelAppleSearch" target="_blank" rel="noopener noreferrer">苹果地图 · 查地点 ↗</a><a id="travelGoogleSearch" target="_blank" rel="noopener noreferrer">Google · 查地点 ↗</a>
     <a id="travelAppleRoute" target="_blank" rel="noopener noreferrer">苹果地图 · 看路线 ↗</a><a id="travelGoogleRoute" target="_blank" rel="noopener noreferrer">Google · 看路线 ↗</a>
     <a id="travelBaiduSearch" target="_blank" rel="noopener noreferrer">百度地图 · 查地点 ↗</a><a id="travelBaiduRoute" target="_blank" rel="noopener noreferrer">百度地图 · 看路线 ↗</a>
    </div>
-   <p class="travel-note">查找与路线会打开地图 App 或网页，请在那里确认具体地点。路线起点由地图服务获取，小屋不会收到它的路线结果。</p>
-   <label class="travel-check"><input type="checkbox" id="travelIncludeGPS" checked onchange="updateTravelUI()">附上快照坐标（导航中仅附定位时间、精度与附近地址，不附坐标）</label>
+   <p class="travel-note">外部地图链接只带所填或选定的地点，不附加设备坐标。目标网页或 App 可能按自己的权限定位。</p>
+   <label class="travel-check"><input type="checkbox" id="travelIncludeGPS" autocomplete="off" onchange="updateTravelUI()">附上快照坐标（导航中仅附定位时间、精度与附近地址，不附坐标）</label>
    <details class="travel-preview"><summary>看看准备告诉屁屁的内容</summary><pre id="travelPreview"></pre></details>
-   <p class="travel-note">算路会向地图服务发送起终点，GraphHopper 路线还会向 OpenStreetMap 服务查询附近地标。普通聊天问路时可自动附上活动路线，私密聊天需手动添加。地图画面不会自动传给屁屁。想一起看路牌或路口，可回到聊天用 📎 附上照片。</p>
+   <p class="travel-note">算路会向地图服务发送起终点，GraphHopper 路线还会向 OpenStreetMap 服务查询附近地标。开启小屋定位后，普通聊天问路时可自动附上活动路线和地标。关闭后或在隐私小屋中，需手动放入草稿。地图画面不会自动传给屁屁。想一起看路牌或路口，可回到聊天用 📎 附上照片。</p>
   </div>
   <div class="travel-foot"><button type="button" id="travelStage" class="travel-primary" onclick="stageTravelDraft()" disabled>🍑 让屁屁看看这里 · 放入草稿</button><p>可编辑，点聊天里的 🍑 才发送；发送后随聊天保存。</p></div>
  </section>
@@ -3801,7 +3815,7 @@ function pickLastSpokenConv(list){
 }
 
 // ========== v6.9: 版本号唯一来源 ==========
-const APP_VERSION='v7.11.18'; // v7.6.4/v7.8.4/v7.11.4跳过不用，屁桃星没有'4'🍑
+const APP_VERSION='v7.11.19'; // v7.6.4/v7.8.4/v7.11.4跳过不用，屁桃星没有'4'🍑
 function localDateStr(ts){
   const d=ts==null?new Date():new Date(ts);
   const dt=Number.isNaN(d.getTime())?new Date():d;
@@ -3853,6 +3867,47 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 // ========== v7.7.15: TRAVEL MAP (opt-in location, editable chat snapshot) ==========
 let travelState={convId:null,point:null,busy:false,error:'',draftBlock:''};
 let travelLocationSeq=0,travelLocationTimer=null;
+// Page-local opt-in. Never restore this from settings, a backup or browser form state.
+let travelGPSAllowed=false,travelPermissionSeq=0;
+function updateTravelPrivacy(){
+ const on=travelGPSAllowed;
+ $('travelGPSAllowed').checked=on;
+ $('travelIncludeGPS').disabled=!on;
+ if(!on)$('travelIncludeGPS').checked=false;
+ $('navTrackBtn').disabled=!on;
+ document.querySelectorAll('[data-recalc]').forEach(b=>b.disabled=!on);
+ $('travelPrivacyHint').textContent=on
+   ?(navTracking?'实时陪走中，收起地图仍会继续。':'已开启 · 点定位或用当前位置算路时才会取位置。')+' 仅限本页，刷新后关闭。'
+   :'已关闭 · 可手填起点和终点。开关只管本页，刷新后关闭。';
+ const saved=$('travelSavedHint');
+ saved.hidden=!navState?.active&&!navUnsaved;
+ saved.textContent=navUnsaved?'本地存储未同步，请检查后再清空。':navState?.active?'已有本地路线，可能包含坐标。删除请点「清空全部位置」。':'';
+}
+async function checkTravelPermission(){
+ const ticket=++travelPermissionSeq;
+ const label=$('travelPermission');
+ const prefix=(navigator.standalone||window.matchMedia?.('(display-mode: standalone)')?.matches)?'主屏幕小屋':'当前网页';
+ label.textContent=prefix+' · 无法读取授权状态';
+ if(!navigator.permissions?.query)return;
+ try{
+   const permission=await navigator.permissions.query({name:'geolocation'});
+   if(ticket!==travelPermissionSeq)return;
+   const state={granted:'已允许',prompt:'需要询问',denied:'未允许'}[permission.state];
+   if(state)label.textContent=prefix+' · 浏览器报告的定位权限为「'+state+'」';
+ }catch(e){} // Unsupported query must never fall back to requesting a position.
+}
+function setTravelGPS(on){
+ travelGPSAllowed=on===true;
+ if(!travelGPSAllowed){
+   stopNavTracking();clearTravelLocation();
+   $('navPickList').textContent='';$('navPickTitle').textContent='';
+   $('travelIncludeGPS').checked=false;
+ }
+ updateTravelUI();updateNavUI();
+ if($('travelOv').classList.contains('active'))checkTravelPermission();
+}
+window.addEventListener('pagehide',()=>{if(travelGPSAllowed)setTravelGPS(false)});
+window.addEventListener('pageshow',()=>updateTravelPrivacy());
 const TRAVEL_FRESH_MS=5*60*1000;
 function travelText(id){return Array.from($(id).value.trim()).slice(0,120).join('')}
 function travelMode(){return ['walking','transit','driving'].includes($('travelMode').value)?$('travelMode').value:'walking'}
@@ -3866,13 +3921,13 @@ function resetTravelMap(){
  invalidateNavRequest();$('navPreferLine').value='';
  cancelTravelLocation();clearTravelFrame();$('travelOv').classList.remove('active');$('travelEntry').setAttribute('aria-expanded','false');
  travelState={convId:null,point:null,busy:false,error:'',draftBlock:''};
- $('travelLandmark').value='';$('travelDestination').value='';$('travelMode').value='walking';$('travelIncludeGPS').checked=true;
+ $('travelLandmark').value='';$('travelDestination').value='';$('travelMode').value='walking';$('travelIncludeGPS').checked=false;
 }
 function openTravelMap(){
  if(!curConv())return;
  if(travelState.convId!==curId){resetTravelMap();travelState.convId=curId}
  if(typeof loadNavState==='function')loadNavState();
- $('travelOv').classList.add('active');$('travelEntry').setAttribute('aria-expanded','true');updateTravelUI();if(typeof updateNavUI==='function')updateNavUI();$('travelClose').focus();
+ $('travelOv').classList.add('active');checkTravelPermission();$('travelEntry').setAttribute('aria-expanded','true');updateTravelUI();if(typeof updateNavUI==='function')updateNavUI();$('travelClose').focus();
 }
 function closeTravelMap(focus=true){
  invalidateNavRequest();
@@ -3881,15 +3936,16 @@ function closeTravelMap(focus=true){
 }
 function clearTravelLocation(){invalidateNavRequest();cancelTravelLocation();travelState.point=null;travelState.error='';clearTravelFrame();updateTravelUI()}
 function locateTravelMap(){
+ if(!travelGPSAllowed)return;
  if(travelState.busy||travelState.convId!==curId||navBusy)return;
  invalidateNavRequest();
  clearTravelFrame();travelState.point=null;travelState.error='';
  if(!window.isSecureContext){travelState.error='定位需要 HTTPS 页面。请在正式小屋网址打开，或手动填写地名。';updateTravelUI();return}
  if(!navigator.geolocation){travelState.error='这个浏览器暂不支持定位，可以手动填写地名。';updateTravelUI();return}
  const seq=++travelLocationSeq,owner=curId;travelState.busy=true;updateTravelUI();
- const active=()=>seq===travelLocationSeq&&curId===owner&&travelState.convId===owner&&$('travelOv').classList.contains('active');
+ const active=()=>travelGPSAllowed&&seq===travelLocationSeq&&curId===owner&&travelState.convId===owner&&$('travelOv').classList.contains('active');
  const fail=err=>{
-  if(!active())return;cancelTravelLocation();
+  if(!active())return;cancelTravelLocation();checkTravelPermission();
   travelState.error=err?.code===1?'定位权限未开启。可在浏览器／系统设置中允许定位，也可以直接填写地名。':err?.code===3?'定位等待超时，请到信号较好的地方再试，或手动填写地名。':'暂时拿不到位置，请重试或手动填写地名。';updateTravelUI();
  };
  travelLocationTimer=setTimeout(()=>fail({code:3}),20000);
@@ -3897,7 +3953,7 @@ function locateTravelMap(){
   if(!active())return;
   const p={lat:pos.coords?.latitude,lon:pos.coords?.longitude,accuracy:pos.coords?.accuracy,ts:pos.timestamp};
   if(!travelPointValid(p)){fail({code:2});return}
-  cancelTravelLocation();travelState.point=p;travelState.error='';
+  cancelTravelLocation();checkTravelPermission();travelState.point=p;travelState.error='';
   if(navState?.active&&navRouteMatches()){updateNavProgressFromFix(p);updateNavUI()}
   updateTravelUI();
  },fail,{enableHighAccuracy:true,timeout:15000,maximumAge:0})}catch(e){fail({code:2})}
@@ -3914,14 +3970,17 @@ function travelEmbedURL(p){
 }
 function loadTravelMap(){
  if(travelState.convId!==curId||!$('travelOv').classList.contains('active'))return;
- $('travelMapWrap').hidden=false;$('travelFrame').src=travelEmbedURL(travelState.point);
+ const p=travelGPSAllowed?travelState.point:null;
+ if(travelPointValid(p)&&!confirm('展开附近地图会把这个定位点的坐标和附近范围发送给 OpenStreetMap。仅这次允许吗？'))return;
+ $('travelMapWrap').hidden=false;$('travelFrame').src=travelEmbedURL(p);
 }
-function travelMapLinks(p,landmark,destination,mode){
- const query=destination||landmark||(travelFresh(p)?travelCoord(p):'');
+// Deliberately accept only place text. Device coordinates never go in outbound links.
+function travelMapLinks(landmark,destination,mode){
+ const query=destination||landmark||'';
  const apple=new URL(query?'https://maps.apple.com/search':'https://maps.apple.com/');
  const google=new URL(query?'https://www.google.com/maps/search/':'https://www.google.com/maps/');
  if(query){apple.searchParams.set('query',query);google.searchParams.set('api','1');google.searchParams.set('query',query)}
- if(query&&travelFresh(p))apple.searchParams.set('center',travelCoord(p));
+
  let ar='',gr='';
  if(destination){
   const a=new URL('https://maps.apple.com/directions'),g=new URL('https://www.google.com/maps/dir/');
@@ -3939,10 +3998,7 @@ function travelMapLinks(p,landmark,destination,mode){
  }
  if(destination){
   const u=new URL('https://api.map.baidu.com/direction');
-  if(travelFresh(p)){
-   const bd=(typeof wgs84ToBd09==='function')?wgs84ToBd09(p.lat,p.lon):p;
-   u.searchParams.set('origin',`name:我的位置|latlng:${bd.lat.toFixed(6)},${bd.lon.toFixed(6)}`);
-  }else if(landmark){
+  if(landmark){
    u.searchParams.set('origin',landmark);
   }else{
    u.searchParams.set('origin','我的位置');
@@ -3958,10 +4014,10 @@ function travelMapLinks(p,landmark,destination,mode){
 }
 function travelSnapshot(){
  if(typeof buildNavDraftBlock==='function'&&navState?.active&&navRouteMatches()){
-  const navTxt=buildNavDraftBlock(travelState.point,$('travelIncludeGPS').checked);
+  const navTxt=buildNavDraftBlock(travelState.point,travelGPSAllowed&&$('travelIncludeGPS').checked);
   if(navTxt)return navTxt;
  }
- const p=travelState.point,landmark=travelText('travelLandmark'),dest=travelText('travelDestination'),withGPS=$('travelIncludeGPS').checked&&travelPointValid(p);
+ const p=travelState.point,landmark=travelText('travelLandmark'),dest=travelText('travelDestination'),withGPS=travelGPSAllowed&&$('travelIncludeGPS').checked&&travelPointValid(p);
  if(!withGPS&&!landmark&&!dest)return '';
  const lines=['【旅行位置快照】'];
  if(withGPS){
@@ -3974,13 +4030,14 @@ function travelSnapshot(){
  return lines.join('\n');
 }
 function updateTravelUI(){
- const p=travelState.point;
- $('travelLocate').disabled=travelState.busy;$('travelLocate').textContent=travelState.busy?'📍 正在定位…':'📍 定位一次';
+ updateTravelPrivacy();
+ const p=travelGPSAllowed?travelState.point:null;
+ $('travelLocate').disabled=!travelGPSAllowed||travelState.busy;$('travelLocate').textContent=travelState.busy?'📍 正在定位…':'📍 定位一次';
  let status=travelState.busy?'正在向设备获取一次位置…':travelState.error||'还没有定位，也可以直接填写地名。';
  if(!travelState.busy&&!travelState.error&&travelPointValid(p))status='📍 '+travelCoord(p)+' · 精度约 '+Math.round(p.accuracy)+' 米\n'+travelWhen(p)+(travelFresh(p)?'':'\n⏳ 这是旧定位；发送前建议重新定位。');
  $('travelStatus').textContent=status;
  $('travelExpand').textContent=travelPointValid(p)?'展开附近地图':'浏览世界地图';
- const urls=travelMapLinks(p,travelText('travelLandmark'),travelText('travelDestination'),travelMode());
+ const urls=travelMapLinks(travelText('travelLandmark'),travelText('travelDestination'),travelMode());
  [['travelAppleSearch',urls.apple],['travelGoogleSearch',urls.google],['travelAppleRoute',urls.appleRoute],['travelGoogleRoute',urls.googleRoute],['travelBaiduSearch',urls.baidu],['travelBaiduRoute',urls.baiduRoute]].forEach(([id,url])=>{
   const a=$(id);if(url){a.href=url;a.removeAttribute('aria-disabled');a.removeAttribute('tabindex')}else{a.removeAttribute('href');a.setAttribute('aria-disabled','true');a.setAttribute('tabindex','-1')}
  });
@@ -9370,8 +9427,11 @@ let navWatchId=null;
 let navTracking=false;
 let navTrackingEpoch=0;
 let navBusy=false;
+const navFetchControllers=new Set();
 let navRequestEpoch=0,navTimeout=null,navUnsaved=false;
 function invalidateNavRequest(){
+  for(const ctrl of navFetchControllers)ctrl.abort();
+  navFetchControllers.clear();
   ++navRequestEpoch;navBusy=false;clearTimeout(navTimeout);closeNavPicker();
   const btn=$('navCalcBtn');
   if(btn){btn.disabled=false;btn.textContent='🧭 计算路线并开启导航'}
@@ -9732,6 +9792,7 @@ function amapSearchPlaces(AMap,city,query,refPoint=null){
 }
 async function routeWithBaidu(origin,destInput,mode,ak,stale=()=>false){
   const BMap=await loadBMapSDK(ak);
+  if(stale())return;
   const bdOrig=wgs84ToBd09(origin.lat,origin.lon);
   const startPt=new BMap.Point(bdOrig.lon,bdOrig.lat);
   // 1. 逆地理编码拿当前地址、城市和周边地标
@@ -9987,6 +10048,7 @@ function chooseNavProvider(lat,lon){
 }
 
 function updateNavProgressFromFix(point){
+  if(!travelGPSAllowed)return;
   if(!navState?.active||!Array.isArray(navState.steps)||!navState.steps.length||!travelPointValid(point))return;
   if(!travelFresh(point)||point.accuracy>80||point.ts<=(navState.lastFix?.ts||0))return;
   navState.lastFix={lat:point.lat,lon:point.lon,accuracy:point.accuracy,ts:point.ts};
@@ -10050,7 +10112,8 @@ function navRemainingStats(){
 // ---------- GraphHopper + OpenStreetMap 免费地标引擎 ----------
 async function fetchWithTimeout(url,opts={},ms=12000){
   const ctrl=new AbortController();const t=setTimeout(()=>ctrl.abort(),ms);
-  try{return await apiFetch(url,{...opts,signal:ctrl.signal})}finally{clearTimeout(t)}
+  navFetchControllers.add(ctrl);
+  try{return await apiFetch(url,{...opts,signal:ctrl.signal})}finally{clearTimeout(t);navFetchControllers.delete(ctrl)}
 }
 async function ghGeocode(query,ghk,biasPoint=null){
   const u=new URL('https://graphhopper.com/api/1/geocode');
@@ -10173,6 +10236,7 @@ function loadAMapSDK(amk,ams){
 }
 async function routeWithAMap(origin,destInput,mode,amk,ams,stale=()=>false){
   const AMap=await loadAMapSDK(amk,ams);
+  if(stale())return;
   const gOrig=wgs84ToGcj02(origin.lat,origin.lon);
   // 1. 逆地理编码拿当前街道与城市
   const geoInfo=await new Promise(res=>{
@@ -10252,11 +10316,15 @@ async function routeWithAMap(origin,destInput,mode,amk,ams,stale=()=>false){
   };
 }
 
-async function calcNavRoute(pickedOrigin=null,pickedDest=null){
+async function calcNavRoute(pickedOrigin=null,pickedDest=null,approvedProvider=''){
   if(navBusy||importBusy||travelState.busy)return;
   if(vacationOn){alert('🏖️ 度假模式开启中，已暂停外部路线请求🍑');return}
   const destText=travelText('travelDestination');
   if(!pickedDest&&!destText){alert('请先在「这一站想去」填好目的地哦🍑');$('travelDestination')?.focus();return}
+  const usesDevice=pickedOrigin?!pickedOrigin.manual:!travelText('travelLandmark');
+  if(usesDevice&&!travelGPSAllowed){
+    alert('小屋定位已关闭。请手填「我在这里」，或打开上方定位开关。');return;
+  }
   const ghk=$('ghKey')?.value.trim()||'';
   const bmk=$('bmapKey')?.value.trim()||'';
   const amk=$('amapKey')?.value.trim()||'';
@@ -10269,7 +10337,7 @@ async function calcNavRoute(pickedOrigin=null,pickedDest=null){
   navBusy=true;
   const requestEpoch=++navRequestEpoch;
   const fields=navInputs(),owner=curId;
-  const stale=()=>requestEpoch!==navRequestEpoch||vacationOn||importBusy||owner!==curId||fields!==navInputs();
+  const stale=()=>(usesDevice&&!travelGPSAllowed)||requestEpoch!==navRequestEpoch||vacationOn||importBusy||owner!==curId||fields!==navInputs();
   navTimeout=setTimeout(()=>{
     if(requestEpoch===navRequestEpoch){invalidateNavRequest();alert('地图服务等待超时，原路线未改动，请稍后再试。')}
   },45000);
@@ -10305,7 +10373,7 @@ async function calcNavRoute(pickedOrigin=null,pickedDest=null){
           navigator.geolocation.getCurrentPosition(pos=>{
             const p={lat:pos.coords.latitude,lon:pos.coords.longitude,accuracy:pos.coords.accuracy,ts:pos.timestamp,name:'当前位置'};
             if(stale()){resolve(null);return}
-            travelState.point=p;resolve(p);
+            if(travelFresh(p))travelState.point=p;resolve(p);
           },()=>reject(Error('未能获取起点定位，请先允许定位或在「我在这里」填写起点地名')),{enableHighAccuracy:true,timeout:12000,maximumAge:30000});
         });
       }
@@ -10313,6 +10381,10 @@ async function calcNavRoute(pickedOrigin=null,pickedDest=null){
     if(stale())return;
     if(!travelPointValid(origin)||(!origin.manual&&!travelFresh(origin)))throw Error('起点坐标无效，请重新选择');
     const provider=chooseNavProvider(origin.lat,origin.lon);
+    if(usesDevice&&provider&&approvedProvider!==provider){
+      const service={baidu:'百度地图',amap:'高德地图',graphhopper:'GraphHopper 及 OpenStreetMap 相关服务'}[provider];
+      if(!confirm('本次查地点和算路会把定位坐标、目的地等信息发送给'+service+'。仅这次允许吗？'))return;
+    }
     // 2. 解析并确认终点（若有多个同名地点，如多个万达广场，先按距离列出让Yoru点选！）
     let finalDest=pickedDest;
     if(!finalDest){
@@ -10344,7 +10416,7 @@ async function calcNavRoute(pickedOrigin=null,pickedDest=null){
         showNavPicker(`🎯 找到多个「${destText}」（按离你由近到远排序），请点选你要去的那一个：`,destList,chosen=>{
           if(stale())return;
           if($('travelDestination'))$('travelDestination').value=chosen.name;
-          calcNavRoute(origin,chosen);
+          calcNavRoute(origin,chosen,provider);
         });
         return;
       }
@@ -10372,11 +10444,13 @@ async function calcNavRoute(pickedOrigin=null,pickedDest=null){
   }finally{
     if(requestEpoch===navRequestEpoch){
       clearTimeout(navTimeout);navBusy=false;
+      if(usesDevice){updateTravelUI();checkTravelPermission()}
       if($('navCalcBtn')){$('navCalcBtn').disabled=false;$('navCalcBtn').textContent='🧭 计算路线并开启导航'}
     }
   }
 }
 async function recalcNavRoute(){
+  if(!travelGPSAllowed)return;
   if(!navState?.active||navBusy||travelState.busy||importBusy||vacationOn)return;
   if(!navRouteMatches()&&!confirm('输入已经改动。仍要从当前位置重新规划到原来选中的目的地吗？'))return;
   // 从当前位置重算时，保留已选地点的坐标，避免同名地点被重新解析。
@@ -10395,15 +10469,18 @@ function stopNavTracking(){
 }
 function toggleNavTracking(){
   if(navTracking){stopNavTracking();rdToast('⏹ 已停止实时定位');return}
+  if(!travelGPSAllowed)return;
   if(vacationOn||importBusy){alert('当前已暂停实时陪走');return}
   if(!navState?.active){alert('请先计算一条路线再开启陪走🍑');return}
   if(!window.isSecureContext||!navigator.geolocation){alert('当前环境不支持实时定位，可手动点「下一步」推进路线🍑');return}
   navTracking=true;
   const trackingEpoch=++navTrackingEpoch;
   updateNavBadge();updateNavUI();
+  let firstWatchFix=true;
   try{navWatchId=navigator.geolocation.watchPosition(pos=>{
-    if(!navTracking||trackingEpoch!==navTrackingEpoch)return;
+    if(!travelGPSAllowed||!navTracking||trackingEpoch!==navTrackingEpoch)return;
     const p={lat:pos.coords.latitude,lon:pos.coords.longitude,accuracy:pos.coords.accuracy,ts:pos.timestamp};
+    if(firstWatchFix){firstWatchFix=false;checkTravelPermission()}
     if(!travelFresh(p)||p.ts<=(travelState.point?.ts||0))return;
     if(p.accuracy>80){
       travelState.error='这次定位误差超过 80 米，导航进度暂时不变。';
@@ -10415,8 +10492,8 @@ function toggleNavTracking(){
     updateNavProgressFromFix(p);
     if($('travelOv')?.classList.contains('active')){updateTravelUI();updateNavUI()}
   },err=>{
-    if(!navTracking||trackingEpoch!==navTrackingEpoch)return;
-    stopNavTracking();
+    if(!travelGPSAllowed||!navTracking||trackingEpoch!==navTrackingEpoch)return;
+    stopNavTracking();checkTravelPermission();
     alert(err?.code===1?'定位权限未开启，可在系统设置中开启，或手动切换步骤🍑':'暂时拿不到实时位置，已暂停定位，可稍后重试🍑');
   },{enableHighAccuracy:true,maximumAge:5000,timeout:15000});
   }catch(e){stopNavTracking();alert('无法开启实时定位，请检查定位权限。');return}
@@ -10430,7 +10507,8 @@ function navStepMove(delta){
   saveNavState();updateNavUI();updateTravelUI();
 }
 function clearAllLocationTraces(skipConfirm=false){
-  if(!skipConfirm&&!confirm('停止定位并清空本地路线、坐标、起终点、地图预览及当前草稿中未改动的位置快照吗？已发送消息和其他草稿会保留。'))return;
+  if(!skipConfirm&&!confirm('关闭小屋定位开关并清空本地路线、坐标、起终点、地图预览及当前草稿中未改动的位置快照吗？已发送消息和其他草稿会保留。'))return;
+  travelGPSAllowed=false;
   invalidateNavRequest();
   stopNavTracking();
   cancelTravelLocation();
@@ -10455,7 +10533,7 @@ function clearNavState(){
   clearAllLocationTraces(false);
 }
 function updateNavUI(){
-  updateNavBadge();
+  updateTravelPrivacy();updateNavBadge();
   const card=$('navActiveCard');if(!card)return;
   const ghk=$('ghKey')?.value.trim()||'';
   const bmk=$('bmapKey')?.value.trim()||'';
@@ -10567,6 +10645,7 @@ function buildNavDraftBlock(livePoint,includeGPS){
   return formatNavSummaryBlock(includeGPS);
 }
 function buildNavContext(text){
+  if(!travelGPSAllowed)return {context:'',report:{active:false}};
   loadNavState();
   if(!navState?.active||!navState.steps?.length)return {context:'',report:{active:false}};
   const raw=String(text||'').trim();
@@ -10575,7 +10654,7 @@ function buildNavContext(text){
   const navCue=/怎么走|往哪(?:走|拐|转)|哪边走|左转|右转|直走|还有多远|迷路|走错路|偏航|拐弯|路口|路牌|哪个出口|换乘|导航|我在哪[里儿]?|附近有什么|周围有什么|(?:步行|驾车|公交|地铁|骑行|重算|重新规划)路线/.test(raw)
     ||/^(?:屁屁[，,～~ ]*)?(?:下一步|哪边|路线|出口|到了吗|快到了吗|往哪走)[呀呢啦嘛啊？?！!～~\s]*$/u.test(raw);
   if(!navCue)return {context:'',report:{active:false}};
-  const ctx=formatNavSummaryBlock($('travelIncludeGPS').checked);
+  const ctx=formatNavSummaryBlock(travelGPSAllowed&&$('travelIncludeGPS').checked);
   const label=`前往${navState.destination?.name||'目的地'}（第${(navState.currentStepIdx||0)+1}/${navState.steps.length}步）`;
   return {context:ctx,report:{active:true,label}};
 }

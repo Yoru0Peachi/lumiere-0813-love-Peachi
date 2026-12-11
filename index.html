@@ -704,7 +704,7 @@ body.smode .smode-badge{display:inline}
   <div class="logo-area">
    <span class="logo">🍑</span>
    <h1 class="title">屁 桃 星 小 屋</h1>
-   <p class="subtitle" id="verSub">Yoru × 屁屁 · v7.11.17</p>
+   <p class="subtitle" id="verSub">Yoru × 屁屁 · v7.11.18</p>
   </div>
 
   <!-- 1. 顶部快捷区：默认模型 + 度假模式 -->
@@ -1116,7 +1116,7 @@ body.smode .smode-badge{display:inline}
    <div id="searchRunning" role="status" hidden>🔎 本轮正在联网搜索；下一条消息默认不搜索。</div>
    <div class="search-hint" id="arcHint" style="color:var(--pink)">📚 档案馆已加载 · 屁屁可以看到相关记录</div>
    <div id="saveInd"></div>
-   <div class="sig" id="verSig">Yoru ♡ 屁屁 · 永远在一起 · v7.11.17</div>
+   <div class="sig" id="verSig">Yoru ♡ 屁屁 · 永远在一起 · v7.11.18</div>
   </div>
   <input type="file" id="fInp" style="display:none" multiple onchange="handleF(this)">
  </div>
@@ -1136,14 +1136,14 @@ body.smode .smode-badge{display:inline}
     <div class="travel-map-caption">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap 贡献者</a> · 拖动地图不会改变分享的位置</div>
     <p class="travel-note">地图空白或网络不稳时，可以重按上方地图按钮，或用下方苹果／Google 地图。此处不显示实时路线。</p>
    </div>
-   <div class="travel-field"><label for="travelLandmark">我在这里 <span>选填</span></label><input id="travelLandmark" maxlength="120" placeholder="城市、路牌或眼前的地标" oninput="updateTravelUI()" autocomplete="off"></div>
-   <div class="travel-field"><label for="travelDestination">这一站想去 <span>选填</span></label><input id="travelDestination" maxlength="120" placeholder="城市＋地点，如：巴黎 奥赛博物馆" oninput="updateTravelUI()" autocomplete="off"></div>
-   <div class="travel-field"><label for="travelMode">怎么去</label><select id="travelMode" onchange="updateTravelUI()"><option value="walking">🚶 步行</option><option value="transit">🚇 公共交通</option><option value="driving">🚗 驾车</option></select></div>
-   <div class="travel-field" id="navPreferWrap"><label for="navPreferLine">想坐的线路／车次 <span>选填</span></label><input id="navPreferLine" maxlength="80" placeholder="如：96路 813路、地铁7号线（留空自动推荐）" autocomplete="off"></div>
+   <div class="travel-field"><label for="travelLandmark">我在这里 <span>选填</span></label><input id="travelLandmark" maxlength="120" placeholder="城市、路牌或眼前的地标" oninput="navFieldsChanged()" autocomplete="off"></div>
+   <div class="travel-field"><label for="travelDestination">这一站想去 <span>选填</span></label><input id="travelDestination" maxlength="120" placeholder="城市＋地点，如：巴黎 奥赛博物馆" oninput="navFieldsChanged()" autocomplete="off"></div>
+   <div class="travel-field"><label for="travelMode">怎么去</label><select id="travelMode" onchange="navFieldsChanged()"><option value="walking">🚶 步行</option><option value="transit">🚇 公共交通</option><option value="driving">🚗 驾车</option></select></div>
+   <div class="travel-field" id="navPreferWrap"><label for="navPreferLine">想坐的线路／车次 <span>选填</span></label><input id="navPreferLine" maxlength="80" placeholder="如：96路 813路、地铁7号线（留空自动推荐）" oninput="navFieldsChanged()" autocomplete="off"></div>
    <div class="travel-actions" style="margin-top:8px">
     <button type="button" id="navCalcBtn" class="travel-primary" onclick="calcNavRoute()">🧭 计算路线并开启导航</button>
    </div>
-   <p class="travel-note" id="navEngineNote">填好 GraphHopper 或高德 Key 后，小屋可在本地算路并记住每一步与周边地标；走路时本地 GPS 更新进度，不消耗 AI 额度。</p>
+   <p class="travel-note" id="navEngineNote">计算路线会请求地图服务。路线保存在本地，GPS 更新进度不调用 AI。</p>
    <div id="navPickBox" class="nav-card" hidden><div class="nav-overview-lbl" id="navPickTitle">🎯 请确认具体地点</div><div id="navPickList" class="nav-plans" style="margin-bottom:4px"></div><button type="button" class="rd-qbtn" onclick="closeNavPicker()">取消选择</button></div>
    <div id="navActiveCard" class="nav-card" hidden>
     <div class="nav-head-row">
@@ -1182,9 +1182,9 @@ body.smode .smode-badge{display:inline}
     <a id="travelBaiduSearch" target="_blank" rel="noopener noreferrer">百度地图 · 查地点 ↗</a><a id="travelBaiduRoute" target="_blank" rel="noopener noreferrer">百度地图 · 看路线 ↗</a>
    </div>
    <p class="travel-note">查找与路线会打开地图 App 或网页，请在那里确认具体地点。路线起点由地图服务获取，小屋不会收到它的路线结果。</p>
-   <label class="travel-check"><input type="checkbox" id="travelIncludeGPS" checked onchange="updateTravelUI()">把已获取的坐标一起放入草稿</label>
+   <label class="travel-check"><input type="checkbox" id="travelIncludeGPS" checked onchange="updateTravelUI()">附上快照坐标（导航中仅附定位时间、精度与附近地址，不附坐标）</label>
    <details class="travel-preview"><summary>看看准备告诉屁屁的内容</summary><pre id="travelPreview"></pre></details>
-   <p class="travel-note">地图画面不会自动传给屁屁。想一起看路牌或路口，可回到聊天用 📎 附上照片。</p>
+   <p class="travel-note">算路会向地图服务发送起终点，GraphHopper 路线还会向 OpenStreetMap 服务查询附近地标。普通聊天问路时可自动附上活动路线，私密聊天需手动添加。地图画面不会自动传给屁屁。想一起看路牌或路口，可回到聊天用 📎 附上照片。</p>
   </div>
   <div class="travel-foot"><button type="button" id="travelStage" class="travel-primary" onclick="stageTravelDraft()" disabled>🍑 让屁屁看看这里 · 放入草稿</button><p>可编辑，点聊天里的 🍑 才发送；发送后随聊天保存。</p></div>
  </section>
@@ -2639,7 +2639,7 @@ function setVacation(on){
   vacationOn=!!on;
   try{localStorage.setItem('ps3_vacation',JSON.stringify({on:vacationOn}))}catch(e){}
   if(vacationOn){
-    navRequestEpoch++;navBusy=false;closeNavPicker();
+    invalidateNavRequest();stopNavTracking();cancelTravelLocation();
     cancelVaultJobs(); // include summary response bodies
     // v7.4.2: 立即中止所有进行中的外部请求，安静收尾，不自动重试
     vacAborters.forEach(t=>{t.vac=true;try{t.ctrl.abort()}catch(e){}});vacAborters.clear();
@@ -3175,8 +3175,16 @@ function estimateMsgTokens(m){
   return t+8; // 每条消息的结构开销
 }
 // 发送前估算本轮总token；超预算时返回本次应保留的历史条数（只影响本次请求，不改任何设置）
-function buildTurnContexts(text){
-  return {emo:buildEmoContext(),status:(typeof buildStatusContext==='function'?buildStatusContext():{context:''}),reading:buildReadingContext(text),story:buildStoryContext(text),media:buildMediaContext(text),nav:buildNavContext(text)};
+function vaultForChat(v,text,provided){
+  if(v.source==='auto_condensed'&&/原始(?:搜索|摘录|资料)|搜索原文|网页原文/.test(text)&&v.searchText){
+    return provided===v.searchText?'原文已附在本轮搜索结果中。':v.searchText;
+  }
+  const body=vaultDisplayParts(v).text;
+  return provided&&body===provided?'同一份资料已附在本轮搜索结果中，请按以上进度讨论。':body;
+}
+function buildTurnContexts(text,searchContext=''){
+  const provided=searchContext?cleanVaultText(searchContext):'',now=Date.now();
+  return {emo:buildEmoContext(),status:(typeof buildStatusContext==='function'?buildStatusContext():{context:''}),reading:buildReadingContext(text,now,provided),story:buildStoryContext(text),media:buildMediaContext(text,now,provided),nav:buildNavContext(text)};
 }
 function turnContextTokens(bundle){
   return estimateTokens(bundle.emo||'')+['status','reading','story','media','nav'].reduce((sum,k)=>sum+estimateTokens(bundle[k]?.context||'')+(bundle[k]?.context?50:0),0);
@@ -3201,7 +3209,7 @@ function applyCtxBudget(c,searchContext,turnContexts){
   }else if(lastUserMsg?.role==='user'&&lastUserMsg.content){
     arcCtx=buildArchiveContext(lastUserMsg.content);
   }
-  turnContexts=turnContexts||buildTurnContexts(lastUserMsg?.role==='user'?lastUserMsg.content:'');
+  turnContexts=turnContexts||buildTurnContexts(lastUserMsg?.role==='user'?lastUserMsg.content:'',searchContext);
   const fixed=turnContextTokens(turnContexts)+estimateTokens(sp)+estimateTokens(mem)+estimateTokens(rollSum)+estimateTokens(recentMem)+estimateTokens(topicMem)+(arcCtx?estimateTokens(arcCtx):0)+(searchContext?estimateTokens(searchContext):0)+500; // 日期/记忆指令/结构开销
   // v7.3.1: 思考模式会把max_tokens抬到至少8192（见callApi），预留必须跟上，否则少留4096~6144
   const outCap=c.thinking?.on?Math.max(gParams.maxTok||4096,8192):(gParams.maxTok||4096);
@@ -3793,7 +3801,7 @@ function pickLastSpokenConv(list){
 }
 
 // ========== v6.9: 版本号唯一来源 ==========
-const APP_VERSION='v7.11.17'; // v7.6.4/v7.8.4/v7.11.4跳过不用，屁桃星没有'4'🍑
+const APP_VERSION='v7.11.18'; // v7.6.4/v7.8.4/v7.11.4跳过不用，屁桃星没有'4'🍑
 function localDateStr(ts){
   const d=ts==null?new Date():new Date(ts);
   const dt=Number.isNaN(d.getTime())?new Date():d;
@@ -3855,6 +3863,7 @@ function travelWhen(p){return new Date(p.ts).toLocaleString('zh-CN',{hour12:fals
 function cancelTravelLocation(){travelLocationSeq++;clearTimeout(travelLocationTimer);travelLocationTimer=null;travelState.busy=false}
 function clearTravelFrame(){const f=$('travelFrame');f.removeAttribute('src');$('travelMapWrap').hidden=true}
 function resetTravelMap(){
+ invalidateNavRequest();$('navPreferLine').value='';
  cancelTravelLocation();clearTravelFrame();$('travelOv').classList.remove('active');$('travelEntry').setAttribute('aria-expanded','false');
  travelState={convId:null,point:null,busy:false,error:'',draftBlock:''};
  $('travelLandmark').value='';$('travelDestination').value='';$('travelMode').value='walking';$('travelIncludeGPS').checked=true;
@@ -3866,12 +3875,14 @@ function openTravelMap(){
  $('travelOv').classList.add('active');$('travelEntry').setAttribute('aria-expanded','true');updateTravelUI();if(typeof updateNavUI==='function')updateNavUI();$('travelClose').focus();
 }
 function closeTravelMap(focus=true){
+ invalidateNavRequest();
  cancelTravelLocation();clearTravelFrame();$('travelOv').classList.remove('active');$('travelEntry').setAttribute('aria-expanded','false');
  if(focus)$('chatMenuBtn').focus();
 }
-function clearTravelLocation(){cancelTravelLocation();travelState.point=null;travelState.error='';clearTravelFrame();updateTravelUI()}
+function clearTravelLocation(){invalidateNavRequest();cancelTravelLocation();travelState.point=null;travelState.error='';clearTravelFrame();updateTravelUI()}
 function locateTravelMap(){
- if(travelState.busy||travelState.convId!==curId)return;
+ if(travelState.busy||travelState.convId!==curId||navBusy)return;
+ invalidateNavRequest();
  clearTravelFrame();travelState.point=null;travelState.error='';
  if(!window.isSecureContext){travelState.error='定位需要 HTTPS 页面。请在正式小屋网址打开，或手动填写地名。';updateTravelUI();return}
  if(!navigator.geolocation){travelState.error='这个浏览器暂不支持定位，可以手动填写地名。';updateTravelUI();return}
@@ -3886,7 +3897,9 @@ function locateTravelMap(){
   if(!active())return;
   const p={lat:pos.coords?.latitude,lon:pos.coords?.longitude,accuracy:pos.coords?.accuracy,ts:pos.timestamp};
   if(!travelPointValid(p)){fail({code:2});return}
-  cancelTravelLocation();travelState.point=p;travelState.error='';updateTravelUI();
+  cancelTravelLocation();travelState.point=p;travelState.error='';
+  if(navState?.active&&navRouteMatches()){updateNavProgressFromFix(p);updateNavUI()}
+  updateTravelUI();
  },fail,{enableHighAccuracy:true,timeout:15000,maximumAge:0})}catch(e){fail({code:2})}
 }
 function travelEmbedURL(p){
@@ -3944,7 +3957,7 @@ function travelMapLinks(p,landmark,destination,mode){
  return {apple:apple.href,google:google.href,appleRoute:ar,googleRoute:gr,baidu:bs,baiduRoute:br};
 }
 function travelSnapshot(){
- if(typeof buildNavDraftBlock==='function'&&navState?.active){
+ if(typeof buildNavDraftBlock==='function'&&navState?.active&&navRouteMatches()){
   const navTxt=buildNavDraftBlock(travelState.point,$('travelIncludeGPS').checked);
   if(navTxt)return navTxt;
  }
@@ -3964,7 +3977,7 @@ function updateTravelUI(){
  const p=travelState.point;
  $('travelLocate').disabled=travelState.busy;$('travelLocate').textContent=travelState.busy?'📍 正在定位…':'📍 定位一次';
  let status=travelState.busy?'正在向设备获取一次位置…':travelState.error||'还没有定位，也可以直接填写地名。';
- if(!travelState.busy&&travelPointValid(p))status='📍 '+travelCoord(p)+' · 精度约 '+Math.round(p.accuracy)+' 米\n'+travelWhen(p)+(travelFresh(p)?'':'\n⏳ 这是旧定位；发送前建议重新定位。');
+ if(!travelState.busy&&!travelState.error&&travelPointValid(p))status='📍 '+travelCoord(p)+' · 精度约 '+Math.round(p.accuracy)+' 米\n'+travelWhen(p)+(travelFresh(p)?'':'\n⏳ 这是旧定位；发送前建议重新定位。');
  $('travelStatus').textContent=status;
  $('travelExpand').textContent=travelPointValid(p)?'展开附近地图':'浏览世界地图';
  const urls=travelMapLinks(p,travelText('travelLandmark'),travelText('travelDestination'),travelMode());
@@ -5502,7 +5515,7 @@ function buildApi(msgs,conv,useCache,searchContext,maxHist,turnContexts){
     api.push(lastApiMsg);
   }
   // v7.6: 情绪/S主桃隐藏状态 —— 复用搜索注入管道，排在所有缓存断点之后，绝不打碎缓存
-  turnContexts=turnContexts||buildTurnContexts(lastUserText);
+  turnContexts=turnContexts||buildTurnContexts(lastUserText,searchContext);
   const emoCtx=turnContexts.emo;
   if(emoCtx&&api.length&&api[api.length-1].role==='user'){
     const lastEmoMsg=api.pop();
@@ -5749,7 +5762,7 @@ async function callApi(c,searchContext){
     const cOn=c.cacheOn!=null?c.cacheOn:cacheSettings.on;
     const useCache=cOn&&isClaude(m.id);
     const lastUser=[...c.messages].reverse().find(msg=>msg.role==='user');
-    const turnContexts=buildTurnContexts(lastUser?.content||'');
+    const turnContexts=buildTurnContexts(lastUser?.content||'',searchContext);
     const maxHist=applyCtxBudget(c,searchContext,turnContexts); // v7.3: 发送前预算体检
     const body={model:m.id,messages:buildApi(c.messages,c,useCache,searchContext,maxHist,turnContexts),max_tokens:gParams.maxTok,stream:true,stream_options:{include_usage:true}};
     if(gParams.temp!==0.7)body.temperature=gParams.temp;
@@ -6489,7 +6502,7 @@ function importC(inp){
         next=[c,...convs];validateImportConversations(next);
       }
     }catch(x){alert('备份格式检查未通过：'+x.message);return}
-    importBusy=true;savePending++;cancelVaultJobs();navRequestEpoch++;navBusy=false;closeNavPicker();
+    importBusy=true;savePending++;cancelVaultJobs();invalidateNavRequest();stopNavTracking();cancelTravelLocation();
     // Prevent edits while the database transaction is pending.
     const wasInert=document.body.inert;document.body.inert=true;
     setSaveInd('saving');
@@ -9357,7 +9370,26 @@ let navWatchId=null;
 let navTracking=false;
 let navTrackingEpoch=0;
 let navBusy=false;
-let navRequestEpoch=0;
+let navRequestEpoch=0,navTimeout=null,navUnsaved=false;
+function invalidateNavRequest(){
+  ++navRequestEpoch;navBusy=false;clearTimeout(navTimeout);closeNavPicker();
+  const btn=$('navCalcBtn');
+  if(btn){btn.disabled=false;btn.textContent='🧭 计算路线并开启导航'}
+}
+function navInputs(){
+  return JSON.stringify([travelText('travelLandmark'),travelText('travelDestination'),travelMode(),travelText('navPreferLine')]);
+}
+function navCoords(p){
+  return !!p&&Number.isFinite(p.lat)&&Math.abs(p.lat)<=90&&Number.isFinite(p.lon)&&Math.abs(p.lon)<=180;
+}
+function navRouteMatches(){
+  const dest=travelText('travelDestination');
+  if(!dest&&!travelText('travelLandmark')&&!travelText('navPreferLine'))return true;
+  return navState.inputs?navState.inputs===navInputs():dest===navState.destination?.name&&travelMode()===navState.mode&&!travelText('travelLandmark');
+}
+function navFieldsChanged(){
+  invalidateNavRequest();updateTravelUI();updateNavUI();
+}
 let amapLoadPromise=null;
 
 function navFmtDist(m){
@@ -9365,6 +9397,7 @@ function navFmtDist(m){
   return n>=1000?(n/1000).toFixed(1)+'公里':n+'米';
 }
 function navFmtDur(s){
+  if(!Number.isFinite(Number(s))||s<=0)return '用时未知';
   const mins=Math.max(1,Math.round((Number(s)||0)/60));
   if(mins<60)return '约'+mins+'分钟';
   const h=Math.floor(mins/60),r=mins%60;
@@ -9452,8 +9485,10 @@ function scorePlanPreference(plan,prefText){
   const hay=((plan.overview||[]).join(' ')+' '+(plan.steps||[]).map(s=>s.instruction||'').join(' ')).toLowerCase();
   let score=0;
   for(const tk of tokens){
-    if(hay.includes(tk))score+=10;
-    else if(/^\d+$/.test(tk)&&(hay.includes(tk+'路')||hay.includes(tk+'号线')))score+=8;
+    if(/^\d+(?:路|号线)?$/.test(tk)){
+      const pattern=/^\d+$/.test(tk)?tk+'(?:路|号线)':tk;
+      if(new RegExp('(?:^|[^0-9])'+pattern).test(hay))score+=10;
+    }else if(hay.includes(tk))score+=10;
   }
   return score;
 }
@@ -9469,7 +9504,7 @@ function pickPreferredPlanIndex(plans,prefText){
 function selectNavPlan(planIdx){
   if(!navState?.active||!Array.isArray(navState.altPlans)||!navState.altPlans[planIdx])return;
   const pl=navState.altPlans[planIdx];
-  navState.selectedPlanIdx=planIdx;
+  navState.selectedPlanIdx=planIdx;navState.note='已手动选择方案 '+(planIdx+1);
   navState.steps=pl.steps;
   navState.overview=pl.overview;
   navState.totalDistanceM=pl.dist;
@@ -9528,11 +9563,13 @@ function gcj02ToWgs84(lat,lon){
 }
 
 function loadNavState(){
+  if(navUnsaved)return navState;
   try{
     const raw=localStorage.getItem(NAV_KEY);
     if(!raw){navState={v:1,active:false};return navState}
     const p=JSON.parse(raw);
-    if(p&&p.active&&Array.isArray(p.steps)&&p.steps.length){
+    if(p&&p.active&&Array.isArray(p.steps)&&p.steps.length&&p.steps.every(s=>typeof s?.instruction==='string')){
+      p.currentStepIdx=Math.max(0,Math.min(p.steps.length-1,Math.trunc(Number(p.currentStepIdx)||0)));
       navState={...p,v:1,active:true};
     }else navState={v:1,active:false};
   }catch(e){navState={v:1,active:false}}
@@ -9543,9 +9580,9 @@ function saveNavState(){
     const payload=JSON.stringify(navState);
     localStorage.setItem(NAV_KEY,payload);
     if(localStorage.getItem(NAV_KEY)!==payload)throw Error('校验失败');
-    updateNavBadge();
+    navUnsaved=false;updateNavBadge();
     return true;
-  }catch(e){return false}
+  }catch(e){navUnsaved=true;return false}
 }
 function updateNavBadge(){
   const b=$('navBadge');if(!b)return;
@@ -9607,7 +9644,7 @@ function closeNavPicker(){
 }
 function sortPlaceCandidates(list,refPoint){
   if(!Array.isArray(list))return [];
-  return list.map(item=>{
+  return list.filter(navCoords).map(item=>{
     const distM=(travelPointValid(refPoint)&&Number.isFinite(item.lat)&&Number.isFinite(item.lon))
       ?Math.round(haversineMeters(refPoint.lat,refPoint.lon,item.lat,item.lon)):null;
     return {...item,distM};
@@ -9693,12 +9730,12 @@ function amapSearchPlaces(AMap,city,query,refPoint=null){
     });
   });
 }
-async function routeWithBaidu(origin,destInput,mode,ak){
+async function routeWithBaidu(origin,destInput,mode,ak,stale=()=>false){
   const BMap=await loadBMapSDK(ak);
   const bdOrig=wgs84ToBd09(origin.lat,origin.lon);
   const startPt=new BMap.Point(bdOrig.lon,bdOrig.lat);
   // 1. 逆地理编码拿当前地址、城市和周边地标
-  const geoInfo=await new Promise(res=>{
+  const geoInfo=origin.baiduInfo||await new Promise(res=>{
     try{
       const gc=new BMap.Geocoder();
       gc.getLocation(startPt,r=>{
@@ -9710,6 +9747,7 @@ async function routeWithBaidu(origin,destInput,mode,ak){
       },{poiRadius:200,numPois:5});
     }catch(e){res({address:'',city:'全国',pois:[]})}
   });
+  if(stale())return;
   // 2. 搜索或使用已确认的目的地坐标
   const destPoi=(destInput&&typeof destInput==='object'&&Number.isFinite(destInput.bdLat))?destInput:(destInput&&typeof destInput==='object'&&Number.isFinite(destInput.lat)?{...destInput,...wgs84ToBd09(destInput.lat,destInput.lon),bdLat:wgs84ToBd09(destInput.lat,destInput.lon).lat,bdLon:wgs84ToBd09(destInput.lat,destInput.lon).lon}:await bmapSearchPlace(BMap,geoInfo.city,String(destInput||'')));
   const endPt=new BMap.Point(destPoi.bdLon,destPoi.bdLat);
@@ -9810,6 +9848,7 @@ async function routeWithBaidu(origin,destInput,mode,ak){
         const groups=[];
         for(let idx=0;idx<list.length;idx++){
           if(idx>0)await new Promise(r=>setTimeout(r,450));
+          if(stale())break;
           groups.push(await runOnePolicy(list[idx]));
         }
         return groups;
@@ -9865,6 +9904,7 @@ async function routeWithBaidu(origin,destInput,mode,ak){
   if(mode==='transit'){
     const expanded=[];
     for(const seg of routeRes.steps){
+      if(stale())return;
       if(seg._isTransitWalk&&seg.distanceM>=80&&seg._bdWalkStart&&seg._bdWalkEnd){
         const sub=await new Promise(res=>{
           try{
@@ -9948,28 +9988,32 @@ function chooseNavProvider(lat,lon){
 
 function updateNavProgressFromFix(point){
   if(!navState?.active||!Array.isArray(navState.steps)||!navState.steps.length||!travelPointValid(point))return;
-  navState.lastFix={...(navState.lastFix||{}),lat:point.lat,lon:point.lon,accuracy:point.accuracy,ts:point.ts};
+  if(!travelFresh(point)||point.accuracy>80||point.ts<=(navState.lastFix?.ts||0))return;
+  navState.lastFix={lat:point.lat,lon:point.lon,accuracy:point.accuracy,ts:point.ts};
   const steps=navState.steps;
   let idx=Math.max(0,Math.min(navState.currentStepIdx||0,steps.length-1));
   // 检查是否已到达当前拐点，自动推进步骤
   const arriveR=Math.max(25,Math.min(45,Math.round(point.accuracy||30)));
-  for(let guard=0;guard<3&&idx<steps.length-1;guard++){
+  if(idx<steps.length-1){
     const s=steps[idx];
     if(Number.isFinite(s.lat)&&Number.isFinite(s.lon)){
       const d=haversineMeters(point.lat,point.lon,s.lat,s.lon);
-      if(d<=arriveR){idx++;continue}
+      if(d<=arriveR)idx++
     }
-    break;
   }
   navState.currentStepIdx=idx;
   // v7.8.3: 计算当前位置到整条路线折线段的真实垂直距离，避免长步行段起点误报偏航
   const poly=[];
+  if(Array.isArray(navState.geometry)&&navState.geometry.length>1&&navState.geometry.every(p=>Array.isArray(p)&&navCoords({lat:p[0],lon:p[1]}))){
+    poly.push(...navState.geometry.slice(0,3001));
+  }else{
   if(Number.isFinite(navState.origin?.lat)&&Number.isFinite(navState.origin?.lon))poly.push([navState.origin.lat,navState.origin.lon]);
   for(const s of steps){
     if(Number.isFinite(s.startLat)&&Number.isFinite(s.startLon))poly.push([s.startLat,s.startLon]);
     if(Number.isFinite(s.lat)&&Number.isFinite(s.lon))poly.push([s.lat,s.lon]);
   }
   if(Number.isFinite(navState.destination?.lat)&&Number.isFinite(navState.destination?.lon))poly.push([navState.destination.lat,navState.destination.lon]);
+  }
   let minDist=Infinity;
   if(poly.length>=2){
     for(let i=0;i<poly.length-1;i++){
@@ -9989,10 +10033,17 @@ function updateNavProgressFromFix(point){
 function navRemainingStats(){
   if(!navState?.active||!navState.steps?.length)return {distM:0,durS:0};
   let distM=0,durS=0;
-  for(let i=navState.currentStepIdx||0;i<navState.steps.length;i++){
+  const first=navState.currentStepIdx||0;
+  for(let i=first;i<navState.steps.length;i++){
     distM+=Number(navState.steps[i].distanceM)||0;
     durS+=Number(navState.steps[i].durationS)||0;
   }
+  // 个别引擎给出的分段时长只是粗估，按整条路线总时长校准。
+  const sum=key=>navState.steps.reduce((n,s)=>n+(Number(s[key])||0),0);
+  const distance=sum('distanceM'),seconds=sum('durationS');
+  const fraction=distance?distM/distance:(navState.steps.length-first)/navState.steps.length;
+  if(navState.totalDistanceM>0)distM=Math.round(navState.totalDistanceM*fraction);
+  if(navState.totalDurationS>0)durS=Math.round(navState.totalDurationS*(seconds?durS/seconds:fraction));
   return {distM,durS};
 }
 
@@ -10045,7 +10096,7 @@ async function osmFetchLandmarksForSteps(steps){
     }
   }catch(e){}
 }
-async function routeWithGraphHopper(origin,destInput,mode,ghk){
+async function routeWithGraphHopper(origin,destInput,mode,ghk,stale=()=>false){
   const dest=(destInput&&typeof destInput==='object'&&Number.isFinite(destInput.lat))?destInput:await ghGeocode(String(destInput||''),ghk,origin);
   let actualMode=mode,note='';
   if(mode==='transit'){actualMode='walking';note='GraphHopper 免费版暂不支持公交换乘，已为你规划步行路线（查公交可点下方苹果/Google地图或填高德Key）。'}
@@ -10067,10 +10118,12 @@ async function routeWithGraphHopper(origin,destInput,mode,ghk){
   const d=await r.json();
   const path=d?.paths?.[0];
   if(!path||!Array.isArray(path.instructions)||!path.instructions.length)throw Error('未返回可用步行/驾车路线');
-  const coords=path.points?.coordinates||[];
+  const coords=path.points?.coordinates;
+  if(!Array.isArray(coords)||coords.length<2||!coords.every(pt=>Array.isArray(pt)&&navCoords({lat:pt[1],lon:pt[0]})))throw Error('路线坐标缺失，原路线未改动');
   const steps=path.instructions.map((ins,i)=>{
-    const endIdx=Array.isArray(ins.interval)?ins.interval[1]:0;
-    const pt=coords[Math.min(endIdx,Math.max(0,coords.length-1))]||[dest.lon,dest.lat];
+    const endIdx=Array.isArray(ins.interval)?ins.interval[1]:-1;
+    if(!Number.isInteger(endIdx)||!coords[endIdx])throw Error('路线步骤缺少有效拐点，原路线未改动');
+    const pt=coords[endIdx];
     return {
       idx:i,
       instruction:String(ins.text||'继续前行').trim(),
@@ -10085,11 +10138,14 @@ async function routeWithGraphHopper(origin,destInput,mode,ghk){
   const mergedGhSteps=mergeTinyWalkSteps(steps);
   ensureCompassOnSteps(mergedGhSteps,origin);
   const ghOverview=buildSimpleOverview(actualMode,mergedGhSteps,dest.name);
+  if(stale())return;
   const [addr]=await Promise.all([osmReverseAddress(origin.lat,origin.lon),osmFetchLandmarksForSteps(mergedGhSteps)]);
   return {
     v:1,active:true,provider:'graphhopper',mode:actualMode,note,overview:ghOverview,
     origin:{name:addr||origin.name||'当前位置',lat:origin.lat,lon:origin.lon},
     destination:dest,
+    // 保留弯道形状供偏航估算，过长路线抽样，避免占满本地存储。
+    geometry:coords.filter((pt,i)=>i%Math.ceil(coords.length/3000)===0||i===coords.length-1).map(pt=>[pt[1],pt[0]]),
     totalDistanceM:Math.round(path.distance||0),
     totalDurationS:Math.round((path.time||0)/1000),
     steps:mergedGhSteps,currentStepIdx:0,
@@ -10115,7 +10171,7 @@ function loadAMapSDK(amk,ams){
   });
   return amapLoadPromise;
 }
-async function routeWithAMap(origin,destInput,mode,amk,ams){
+async function routeWithAMap(origin,destInput,mode,amk,ams,stale=()=>false){
   const AMap=await loadAMapSDK(amk,ams);
   const gOrig=wgs84ToGcj02(origin.lat,origin.lon);
   // 1. 逆地理编码拿当前街道与城市
@@ -10131,6 +10187,7 @@ async function routeWithAMap(origin,destInput,mode,amk,ams){
       });
     }catch(e){res({address:'',city:'',pois:[]})}
   });
+  if(stale())return;
   // 2. 搜索或使用已确认的目的地坐标
   const destPoi=(destInput&&typeof destInput==='object'&&Number.isFinite(destInput.glat))?destInput:(destInput&&typeof destInput==='object'&&Number.isFinite(destInput.lat)?{...destInput,glat:wgs84ToGcj02(destInput.lat,destInput.lon).lat,glon:wgs84ToGcj02(destInput.lat,destInput.lon).lon}:(await amapSearchPlaces(AMap,geoInfo.city,String(destInput||''),origin))[0]);
   const wDest=gcj02ToWgs84(destPoi.glat,destPoi.glon);
@@ -10142,10 +10199,10 @@ async function routeWithAMap(origin,destInput,mode,amk,ams){
         const plan=r?.plans?.[0];
         if(st==='complete'&&plan?.segments?.length){
           const steps=plan.segments.map((seg,i)=>{
-            const endPt=seg.transit?.off_stop?.location||seg.transit?.path?.slice(-1)?.[0]||[destPoi.glon,destPoi.glat];
+            const endPt=seg.transit?.off_stop?.location||seg.transit?.path?.slice(-1)?.[0]||seg.walking?.destination||seg.walking?.path?.slice(-1)?.[0]||seg.path?.slice(-1)?.[0]||[destPoi.glon,destPoi.glat];
             const glon=Array.isArray(endPt)?endPt[0]:endPt.lng,glat=Array.isArray(endPt)?endPt[1]:endPt.lat;
             const wp=gcj02ToWgs84(glat,glon);
-            return {idx:i,instruction:String(seg.instruction||'按指引前进').trim(),road:'',distanceM:Math.round(seg.distance||0),durationS:Math.round(seg.time||0),lat:wp.lat,lon:wp.lon,landmarks:[]};
+            return {idx:i,kind:seg.transit&&!seg.walking?'transit':'walking',instruction:String(seg.instruction||'按指引前进').trim(),road:'',distanceM:Math.round(seg.distance||0),durationS:Math.round(seg.time||0),lat:wp.lat,lon:wp.lon,landmarks:[]};
           });
           resolve({steps,dist:Math.round(plan.distance||0),dur:Math.round(plan.time||0)});
         }else reject(Error('高德公交/地铁路线规划失败'));
@@ -10156,7 +10213,7 @@ async function routeWithAMap(origin,destInput,mode,amk,ams){
         const rt=r?.routes?.[0];
         if(st==='complete'&&rt?.steps?.length){
           const steps=rt.steps.map((s,i)=>{
-            const ep=s.end_location||[destPoi.glon,destPoi.glat];
+            const ep=s.end_location||s.path?.slice(-1)?.[0]||[destPoi.glon,destPoi.glat];
             const wp=gcj02ToWgs84(ep.lat??ep[1],ep.lng??ep[0]);
             return {idx:i,instruction:String(s.instruction||'继续行驶').trim(),road:String(s.road||''),distanceM:Math.round(s.distance||0),durationS:Math.round(s.time||0),lat:wp.lat,lon:wp.lon,landmarks:[]};
           });
@@ -10169,7 +10226,7 @@ async function routeWithAMap(origin,destInput,mode,amk,ams){
         const rt=r?.routes?.[0];
         if(st==='complete'&&rt?.steps?.length){
           const steps=rt.steps.map((s,i)=>{
-            const ep=s.end_location||[destPoi.glon,destPoi.glat];
+            const ep=s.end_location||s.path?.slice(-1)?.[0]||[destPoi.glon,destPoi.glat];
             const wp=gcj02ToWgs84(ep.lat??ep[1],ep.lng??ep[0]);
             return {idx:i,instruction:String(s.instruction||'继续步行').trim(),road:String(s.road||''),distanceM:Math.round(s.distance||0),durationS:Math.round(s.time||0),lat:wp.lat,lon:wp.lon,landmarks:[]};
           });
@@ -10196,7 +10253,7 @@ async function routeWithAMap(origin,destInput,mode,amk,ams){
 }
 
 async function calcNavRoute(pickedOrigin=null,pickedDest=null){
-  if(navBusy||importBusy)return;
+  if(navBusy||importBusy||travelState.busy)return;
   if(vacationOn){alert('🏖️ 度假模式开启中，已暂停外部路线请求🍑');return}
   const destText=travelText('travelDestination');
   if(!pickedDest&&!destText){alert('请先在「这一站想去」填好目的地哦🍑');$('travelDestination')?.focus();return}
@@ -10211,7 +10268,11 @@ async function calcNavRoute(pickedOrigin=null,pickedDest=null){
   closeNavPicker();
   navBusy=true;
   const requestEpoch=++navRequestEpoch;
-  const stale=()=>requestEpoch!==navRequestEpoch||vacationOn||importBusy;
+  const fields=navInputs(),owner=curId;
+  const stale=()=>requestEpoch!==navRequestEpoch||vacationOn||importBusy||owner!==curId||fields!==navInputs();
+  navTimeout=setTimeout(()=>{
+    if(requestEpoch===navRequestEpoch){invalidateNavRequest();alert('地图服务等待超时，原路线未改动，请稍后再试。')}
+  },45000);
   if($('navCalcBtn')){$('navCalcBtn').disabled=true;$('navCalcBtn').textContent='🧭 正在确认地点与算路…'}
   try{
     // 1. 解析并确认起点
@@ -10231,11 +10292,11 @@ async function calcNavRoute(pickedOrigin=null,pickedDest=null){
           showNavPicker(`📍 找到多个起点「${manualOrigText}」，请先点选你在哪一个：`,origList,chosen=>{
             if(stale())return;
             if($('travelLandmark'))$('travelLandmark').value=chosen.name;
-            calcNavRoute({...chosen,accuracy:30,ts:Date.now()},pickedDest);
+            calcNavRoute({...chosen,manual:true,accuracy:30,ts:Date.now()},pickedDest);
           });
           return;
         }
-        origin={...origList[0],accuracy:30,ts:Date.now()};
+        origin={...origList[0],manual:true,accuracy:30,ts:Date.now()};
       }else if(travelFresh(travelState.point)){
         origin={...travelState.point,name:manualOrigText||'当前位置'};
       }else{
@@ -10250,7 +10311,7 @@ async function calcNavRoute(pickedOrigin=null,pickedDest=null){
       }
     }
     if(stale())return;
-    if(!travelPointValid(origin))throw Error('起点坐标无效，请重新选择');
+    if(!travelPointValid(origin)||(!origin.manual&&!travelFresh(origin)))throw Error('起点坐标无效，请重新选择');
     const provider=chooseNavProvider(origin.lat,origin.lon);
     // 2. 解析并确认终点（若有多个同名地点，如多个万达广场，先按距离列出让Yoru点选！）
     let finalDest=pickedDest;
@@ -10260,9 +10321,13 @@ async function calcNavRoute(pickedOrigin=null,pickedDest=null){
         const BMap=await loadBMapSDK(bmk);
         if(stale())return;
         const bdOrig=wgs84ToBd09(origin.lat,origin.lon);
-        const city=await new Promise(res=>{
-          try{new BMap.Geocoder().getLocation(new BMap.Point(bdOrig.lon,bdOrig.lat),r=>res(r?.addressComponents?.city||r?.addressComponents?.province||'全国'))}catch(e){res('全国')}
+        origin.baiduInfo=await new Promise(res=>{
+          try{new BMap.Geocoder().getLocation(new BMap.Point(bdOrig.lon,bdOrig.lat),r=>res({
+            city:r?.addressComponents?.city||r?.addressComponents?.province||'全国',address:r?.address||'',
+            pois:(r?.surroundingPois||[]).slice(0,3).map(p=>p.title).filter(Boolean)
+          }),{poiRadius:200,numPois:5})}catch(e){res({city:'全国',address:'',pois:[]})}
         });
+        const city=origin.baiduInfo.city;
         if(stale())return;
         destList=await bmapSearchPlaces(BMap,city,destText,origin);
       }else if(provider==='amap'){
@@ -10283,35 +10348,44 @@ async function calcNavRoute(pickedOrigin=null,pickedDest=null){
         });
         return;
       }
-      finalDest=destList[0]||destText;
+      finalDest=destList[0];
     }
+    if(!navCoords(finalDest))throw Error('目的地坐标无效，请重新选择');
     // 3. 正式算路
     const mode=travelMode();
     let result;
-    if(provider==='baidu')result=await routeWithBaidu(origin,finalDest,mode,bmk);
-    else if(provider==='amap')result=await routeWithAMap(origin,finalDest,mode,amk,ams);
-    else if(provider==='graphhopper')result=await routeWithGraphHopper(origin,finalDest,mode,ghk);
+    if(provider==='baidu')result=await routeWithBaidu(origin,finalDest,mode,bmk,stale);
+    else if(provider==='amap')result=await routeWithAMap(origin,finalDest,mode,amk,ams,stale);
+    else if(provider==='graphhopper')result=await routeWithGraphHopper(origin,finalDest,mode,ghk,stale);
     else throw Error('未配置可用的导航引擎 Key');
     if(stale())return;
+    if(!result?.steps?.length||!result.steps.every(s=>navCoords(s)&&typeof s.instruction==='string'))throw Error('地图未返回有效步骤，原路线未改动');
+    result.inputs=fields;result.requestedMode=mode;
+    if(origin.manual){result.lastFix=null;if(navTracking)stopNavTracking()}
     navState=result;
     const saved=saveNavState();
     updateTravelUI();
     updateNavUI();
     rdToast(saved?'🧭 路线已算好并保存到本地🍑':'⚠️ 路线已算好，但未保存；关闭页面前请保留路线🍑');
   }catch(e){
-    if(!stale())alert('⚠️ '+e.message);
+    if(!stale())alert('⚠️ '+redactDiagnosticWithKeys(e.message,[ghk,bmk,amk,ams]));
   }finally{
     if(requestEpoch===navRequestEpoch){
-      navBusy=false;
+      clearTimeout(navTimeout);navBusy=false;
       if($('navCalcBtn')){$('navCalcBtn').disabled=false;$('navCalcBtn').textContent='🧭 计算路线并开启导航'}
     }
   }
 }
 async function recalcNavRoute(){
-  if(!navState?.active||navBusy)return;
-  if($('travelDestination')&&navState.destination?.name)$('travelDestination').value=navState.destination.name;
-  if($('travelLandmark'))$('travelLandmark').value='';
-  await calcNavRoute(travelFresh(travelState.point)?{...travelState.point,name:'当前位置'}:null);
+  if(!navState?.active||navBusy||travelState.busy||importBusy||vacationOn)return;
+  if(!navRouteMatches()&&!confirm('输入已经改动。仍要从当前位置重新规划到原来选中的目的地吗？'))return;
+  // 从当前位置重算时，保留已选地点的坐标，避免同名地点被重新解析。
+  const dest=navState.destination;
+  if(!navCoords(dest)){alert('请重新确认目的地后再算路。');return}
+  $('travelDestination').value=dest.name||'已选目的地';
+  $('travelLandmark').value='';
+  $('travelMode').value=navState.requestedMode||navState.mode||'walking';
+  await calcNavRoute(travelFresh(travelState.point)?{...travelState.point,name:'当前位置'}:null,{...dest});
 }
 function stopNavTracking(){
   navTrackingEpoch++;
@@ -10321,15 +10395,22 @@ function stopNavTracking(){
 }
 function toggleNavTracking(){
   if(navTracking){stopNavTracking();rdToast('⏹ 已停止实时定位');return}
+  if(vacationOn||importBusy){alert('当前已暂停实时陪走');return}
   if(!navState?.active){alert('请先计算一条路线再开启陪走🍑');return}
   if(!window.isSecureContext||!navigator.geolocation){alert('当前环境不支持实时定位，可手动点「下一步」推进路线🍑');return}
   navTracking=true;
   const trackingEpoch=++navTrackingEpoch;
   updateNavBadge();updateNavUI();
-  navWatchId=navigator.geolocation.watchPosition(pos=>{
+  try{navWatchId=navigator.geolocation.watchPosition(pos=>{
     if(!navTracking||trackingEpoch!==navTrackingEpoch)return;
     const p={lat:pos.coords.latitude,lon:pos.coords.longitude,accuracy:pos.coords.accuracy,ts:pos.timestamp};
-    if(!travelPointValid(p))return;
+    if(!travelFresh(p)||p.ts<=(travelState.point?.ts||0))return;
+    if(p.accuracy>80){
+      travelState.error='这次定位误差超过 80 米，导航进度暂时不变。';
+      if($('travelOv')?.classList.contains('active'))updateTravelUI();
+      return;
+    }
+    travelState.error='';
     travelState.point=p;
     updateNavProgressFromFix(p);
     if($('travelOv')?.classList.contains('active')){updateTravelUI();updateNavUI()}
@@ -10338,6 +10419,8 @@ function toggleNavTracking(){
     stopNavTracking();
     alert(err?.code===1?'定位权限未开启，可在系统设置中开启，或手动切换步骤🍑':'暂时拿不到实时位置，已暂停定位，可稍后重试🍑');
   },{enableHighAccuracy:true,maximumAge:5000,timeout:15000});
+  }catch(e){stopNavTracking();alert('无法开启实时定位，请检查定位权限。');return}
+  if(!navTracking||trackingEpoch!==navTrackingEpoch){stopNavTracking();return}
   rdToast('🛰️ 实时陪走已开启（走路不消耗 AI 额度）');
 }
 function navStepMove(delta){
@@ -10347,21 +10430,26 @@ function navStepMove(delta){
   saveNavState();updateNavUI();updateTravelUI();
 }
 function clearAllLocationTraces(skipConfirm=false){
-  if(!skipConfirm&&!confirm('停止定位并彻底清空所有本地路线、坐标、起终点输入与地图预览吗？'))return;
-  navRequestEpoch++;navBusy=false;
-  if($('navCalcBtn')){$('navCalcBtn').disabled=false;$('navCalcBtn').textContent='🧭 计算路线并开启导航'}
-  closeNavPicker();
+  if(!skipConfirm&&!confirm('停止定位并清空本地路线、坐标、起终点、地图预览及当前草稿中未改动的位置快照吗？已发送消息和其他草稿会保留。'))return;
+  invalidateNavRequest();
   stopNavTracking();
   cancelTravelLocation();
   clearTravelFrame();
   navState={v:1,active:false};
-  try{localStorage.removeItem(NAV_KEY)}catch(e){}
+  navUnsaved=false;
+  try{localStorage.removeItem(NAV_KEY);navUnsaved=localStorage.getItem(NAV_KEY)!==null}catch(e){navUnsaved=true}
+  if(travelState.draftBlock&&travelState.convId===curId&&$('cInp').value.includes(travelState.draftBlock)){
+    const inp=$('cInp');inp.value=inp.value.replace(travelState.draftBlock,'');autoR(inp);saveDraft();
+  }
+  for(const id of ['navPickTitle','navPickList','navOverviewText','navPlansBox','navStepsBody','navDestTitle','navStepTxt','navStepNext','navStepLm','navRouteMeta','navOffRouteText']){
+    $(id).textContent='';
+  }
   travelState.point=null;travelState.error='';travelState.draftBlock='';
   if($('travelLandmark'))$('travelLandmark').value='';
   if($('travelDestination'))$('travelDestination').value='';
   if($('navPreferLine'))$('navPreferLine').value='';
   updateNavBadge();updateNavUI();updateTravelUI();
-  rdToast('🧹 全部位置与导航痕迹已清空🍑');
+  rdToast(navUnsaved?'⚠️ 本地路线未能删除，请检查浏览器存储权限':'🧹 已清空导航和位置，历史聊天与改写过的草稿保留🍑');
 }
 function clearNavState(){
   clearAllLocationTraces(false);
@@ -10393,10 +10481,11 @@ function updateNavUI(){
   $('navDestTitle').textContent='🧭 前往：'+(navState.destination?.name||'目的地');
   $('navProviderBadge').textContent=navState.provider==='baidu'?'百度地图':(navState.provider==='amap'?'高德引擎':'GraphHopper');
   const fix=navState.lastFix;
-  const fixAge=fix?.ts?(travelFresh(fix)?'实时':'⏳ 超过5分钟旧定位'):'无GPS';
+  const fixAge=fix?.ts?(travelFresh(fix)?(navTracking?'实时陪走':'最近一次'):'⏳ 超过5分钟旧定位'):'无GPS';
   const metaParts=[`${modeTxt} · 剩余 ${navFmtDist(rem.distM)}（${navFmtDur(rem.durS)}）`];
-  if(fix?.address)metaParts.push('当前附近：'+fix.address);
+  if(fix?.address)metaParts.push('定位时附近：'+fix.address);
   if(fix?.ts)metaParts.push(`定位：${fixAge}（精度约 ${Math.round(fix.accuracy||0)} 米）`);
+  if(!navRouteMatches())metaParts.push('输入已修改，下方仍是原路线，请重新算路。');
   if(navState.note)metaParts.push('提示：'+navState.note);
   $('navRouteMeta').textContent=metaParts.join('\n');
   const ovBox=$('navOverviewBox'),ovTxt=$('navOverviewText');
@@ -10437,7 +10526,7 @@ function updateNavUI(){
   $('navStepsSummary').textContent=`📋 查看全部路线步骤（共 ${steps.length} 步）`;
   $('navStepsBody').innerHTML=steps.map((s,i)=>{
     const lm=s.landmarks?.length?` · 地标：${esc(s.landmarks.join('、'))}`:'';
-    return `<div class="nav-step-row${i===idx?' cur':''}" onclick="navState.currentStepIdx=${i};saveNavState();updateNavUI()">${i+1}. ${esc(s.instruction)}${s.distanceM?'（'+navFmtDist(s.distanceM)+'）':''}${lm}</div>`;
+    return `<div class="nav-step-row${i===idx?' cur':''}" onclick="navState.currentStepIdx=${i};saveNavState();updateNavUI();updateTravelUI()">${i+1}. ${esc(s.instruction)}${s.distanceM?'（'+navFmtDist(s.distanceM)+'）':''}${lm}</div>`;
   }).join('');
 }
 
@@ -10454,11 +10543,12 @@ function formatNavSummaryBlock(includeGPS=true){
     `剩余路程：${navFmtDist(rem.distM)}（${navFmtDur(rem.durS)}）｜进度：第 ${idx+1}/${steps.length} 步`,
     ...((Array.isArray(navState.overview)&&navState.overview.length)?['大致路线总览：'+navState.overview.join(' → ')]:[])
   ];
-  if(fix?.address)lines.push('当前大致位置：'+fix.address);
+  if(!fix||!includeGPS)lines.push('未附当前位置，请按路线步骤讨论，不要假设已经到达某处。');
+  if(includeGPS&&fix?.address)lines.push('定位时附近：'+fix.address);
   if(includeGPS&&travelPointValid(fix)){
     lines.push(`定位时间：${travelWhen(fix)}｜精度约 ${Math.round(fix.accuracy)} 米`+(travelFresh(fix)?'':'（注意：已超过5分钟，属旧定位，不可当实时位置）'));
   }
-  if(navState.offRoute)lines.push(`⚠️ 偏航提示：当前距路线约 ${navState.offRouteMeters} 米，建议提醒Yoru点击「重新规划路线」。`);
+  if(includeGPS&&travelFresh(fix)&&navState.offRoute)lines.push(`⚠️ 偏航提示：当前距路线约 ${navState.offRouteMeters} 米，建议提醒Yoru点击「重新规划路线」。`);
   lines.push(`当前这一步：${cur.instruction}${cur.road?'（道路：'+cur.road+'）':''}${cur.distanceM?'，约'+navFmtDist(cur.distanceM):''}`);
   if(cur.landmarks?.length)lines.push('本路口周边地标：'+cur.landmarks.join('、'));
   const upcoming=steps.slice(idx+1,idx+3);
@@ -10473,18 +10563,19 @@ function formatNavSummaryBlock(includeGPS=true){
   return lines.join('\n');
 }
 function buildNavDraftBlock(livePoint,includeGPS){
-  if(travelPointValid(livePoint)&&navState?.active)updateNavProgressFromFix(livePoint);
+  // 预览和编辑不推进导航，只处理新的定位事件。
   return formatNavSummaryBlock(includeGPS);
 }
 function buildNavContext(text){
   loadNavState();
   if(!navState?.active||!navState.steps?.length)return {context:'',report:{active:false}};
   const raw=String(text||'').trim();
-  if(!raw)return {context:'',report:{active:false}};
-  // 聊天里提到认路、下一步、偏航、地标或已附带导航路况草稿时自动注入
-  const navCue=/下一步|怎么走|往哪|哪边|左转|右转|直走|到了吗|快到了|还有多远|迷路|走错|偏航|拐弯|路口|路牌|出口|换乘|导航|路线|我在哪|附近有什么|周围有什么|当前持久化导航路况/.test(raw);
+  if(!raw||/【(?:当前持久化导航路况|旅行位置快照)|(?:不要|不用|别|无需|暂不).{0,8}(?:导航|路线|位置|定位)/.test(raw)||curConv()?.private||!navRouteMatches())return {context:'',report:{active:false}};
+  // 不因写作、代码或一般计划里的“下一步”“出口”带上地点。
+  const navCue=/怎么走|往哪(?:走|拐|转)|哪边走|左转|右转|直走|还有多远|迷路|走错路|偏航|拐弯|路口|路牌|哪个出口|换乘|导航|我在哪[里儿]?|附近有什么|周围有什么|(?:步行|驾车|公交|地铁|骑行|重算|重新规划)路线/.test(raw)
+    ||/^(?:屁屁[，,～~ ]*)?(?:下一步|哪边|路线|出口|到了吗|快到了吗|往哪走)[呀呢啦嘛啊？?！!～~\s]*$/u.test(raw);
   if(!navCue)return {context:'',report:{active:false}};
-  const ctx=formatNavSummaryBlock(true);
+  const ctx=formatNavSummaryBlock($('travelIncludeGPS').checked);
   const label=`前往${navState.destination?.name||'目的地'}（第${(navState.currentStepIdx||0)+1}/${navState.steps.length}步）`;
   return {context:ctx,report:{active:true,label}};
 }
@@ -11348,7 +11439,7 @@ function resolveWorkDomains(text){
   // 增强 buildReadingContext：当聊到带暗盒的具体书籍时，自动附带加密暗盒+防剧透规则
   if(typeof buildReadingContext==='function'){
     const _origBuildReading=buildReadingContext;
-    buildReadingContext=function(text,now=Date.now()){
+    buildReadingContext=function(text,now=Date.now(),provided=''){
       const domain=resolveWorkDomains(text);
       if(!domain.reading||domain.ambiguous)return {context:domain.ambiguous?'[本轮作品版本或讨论范围尚不明确；请先确认讨论书籍还是影视版，未确认前不要提供剧情或结局。]':'',report:{active:false}};
       if(/(?:不要|不用|别|不必|无需|暂不)[^。！？!?]{0,10}(?:查阅读|查书桌|查档|阅读进度)/.test(String(text||'')))return {context:'',report:{active:false}};
@@ -11368,7 +11459,7 @@ function resolveWorkDomains(text){
           const vLines=['\n[🔒 书籍屁屁暗盒剧情层（仅屁屁内部参考，可能仅有部分资料；缺失情节不可猜补）]'];
           vaultHits.slice(0,2).forEach(b=>{
             vLines.push(buildVaultSpoilerRule(b,'reading'));
-            vLines.push(`《${b.title}》暗盒资料：${(b.plotVault.searchText||b.plotVault.text)}`);
+            vLines.push(`《${b.title}》暗盒资料：${vaultForChat(b.plotVault,text,provided)}`);
           });
           res.context=(res.context?res.context+'\n':'')+vLines.join('\n');
           if(res.report)res.report.active=true;
@@ -11380,7 +11471,7 @@ function resolveWorkDomains(text){
 })();
 
 // 🎬 观影/观剧按需注入（含暗盒防剧透规则，绝不打碎缓存）
-function buildMediaContext(text,now=Date.now()){
+function buildMediaContext(text,now=Date.now(),provided=''){
   const raw=String(text||'').trim();
   if(!raw)return {context:''};
   const t=arcNorm(raw);
@@ -11425,7 +11516,7 @@ function buildMediaContext(text,now=Date.now()){
     lines.push('\n[🔒 影视屁屁暗盒剧情层（仅屁屁内部参考，可能仅有部分资料；缺失情节不可猜补）]');
     vaultHits.slice(0,2).forEach(it=>{
       lines.push(buildVaultSpoilerRule(it,'media'));
-      lines.push(`《${it.title}》暗盒资料：${(it.plotVault.searchText||it.plotVault.text)}`);
+      lines.push(`《${it.title}》暗盒资料：${vaultForChat(it.plotVault,text,provided)}`);
     });
   }
   return {context:lines.join('\n')};
@@ -11441,7 +11532,7 @@ function openVaultView(domain,id){
   const hasText=!!(v&&v.text&&v.text.trim());
   $('vaultViewTitle').textContent=`🔒 《${item.title}》暗盒剧情层`;
   $('vaultViewMeta').textContent=hasText
-    ? `已存档 ${(v.searchText||v.text).trim().length} 字 · 更新于 ${new Date(v.updatedAt||Date.now()).toLocaleDateString('zh-CN')} · ${vaultContentLabel(v)}`
+    ? `已存档 ${vaultDisplayParts(v).text.trim().length} 字 · 更新于 ${new Date(v.updatedAt||Date.now()).toLocaleDateString('zh-CN')} · ${vaultContentLabel(v)}`
     : '暗盒还是空的：可以联网搜索后自动收录，也可以点下方手动粘贴存入（保存后即隐藏）。';
   $('vaultShieldBox').style.display=hasText?'':'none';
   $('vaultRevealWrap').style.display='none';
@@ -11748,7 +11839,7 @@ async function condenseVaultInBackground(domain,itemId,title,rawClean){
   if(importBusy||vacationOn||!sumModelSettings?.on||!sumModelSettings.id)return;
   const apiKey=($('apiKey')?.value||'').trim();
   const initial=getVaultTarget(domain,itemId);
-  if(!apiKey||rawClean.length<900||!initial?.plotVault||initial.plotVault.source!=='auto_search')return;
+  if(!apiKey||rawClean.length<900||!initial?.plotVault||initial.plotVault.source!=='auto_search'||initial.title!==title||initial.plotVault.searchText!==rawClean)return;
   const snapshot=JSON.stringify(initial.plotVault),epoch=vaultEpoch;
   const ctrl=new AbortController();vaultJobs.add(ctrl);
   const timer=setTimeout(()=>ctrl.abort(),45000);
@@ -11768,8 +11859,9 @@ async function condenseVaultInBackground(domain,itemId,title,rawClean){
     const out=j?.choices?.[0]?.message?.content;
     if(typeof out!=='string'||out.trim().length<120||j?.choices?.[0]?.finish_reason==='length')return;
     const target=getVaultTarget(domain,itemId);
-    if(!target||JSON.stringify(target.plotVault)!==snapshot)return;
-    target.plotVault={...target.plotVault,text:out.trim().slice(0,VAULT_MAX_STORE_CHARS),source:'auto_condensed',updatedAt:Date.now(),revision:uid()};
+    if(!target||target.title!==title||JSON.stringify(target.plotVault)!==snapshot)return;
+    if(out.trim().length>=rawClean.length||out.trim().length>VAULT_MAX_STORE_CHARS)return;
+    target.plotVault={...target.plotVault,text:out.trim(),source:'auto_condensed',updatedAt:Date.now(),revision:uid()};
     saveVaultDomain(domain,true);
   }catch(e){}finally{clearTimeout(timer);vaultJobs.delete(ctrl)}
 }
@@ -12577,6 +12669,8 @@ function wrRememberDraft(job,identity,target){
   if(job.cancelled||workResearchJob!==job||job.epoch!==vaultEpoch||!job.pool.length)return;
   workResearchDraft={epoch:job.epoch,domain:job.domain,targetId:target?.id||job.targetId,title:target?.title||job.title,
     identity:identity||wrFallbackIdentity(job),pool:job.pool.map(x=>({...x})),trace:job.trace.map(x=>({...x})),
+    baseVault:job.baseVault,creator:target?.author||target?.creator||job.creator,mediaKind:target?.kind||job.mediaKind,
+    savedSnapshot:target?JSON.stringify(target.plotVault||null):job.snapshot,
     savedRevision:target?.plotVault?.revision||job.draftSavedRevision||'',hint:job.hint,isAnthology:job.isAnthology,searchEngine:job.searchEngine};
 }
 function wrSelectSavedTarget(job,saved){
@@ -12713,6 +12807,7 @@ async function wrFetchJSON(job,url,body,isModel,opts={}){
   try{
     const headers={'Content-Type':'application/json',...(opts.headers||{})};
     if(isModel||opts.useOpenRouter){headers.Authorization='Bearer '+job.apiKey;headers['HTTP-Referer']=location.href;headers['X-Title']='PeachiStation'}
+    if(opts.isParamFallback)job.retries=(job.retries||0)+1;
     const response=await apiFetch(url,{method:'POST',headers,body:JSON.stringify(body),signal:ctrl.signal});
     if(!response.ok){
       // 若供应商不支持 reasoning 或 response_format 返回 400，自动剥离可选参数重试一次，不额外计次（含 OpenRouter 联网搜索）
@@ -12724,9 +12819,14 @@ async function wrFetchJSON(job,url,body,isModel,opts={}){
       }
       let errDetail='';
       try{const ej=await response.json();errDetail=wrText(redactDiagnosticWithKeys(ej?.error?.message||ej?.message||'',[job.apiKey,job.searchKey]),120)}catch(_){}
-      throw new Error((isModel?'整理模型':'搜索服务')+'请求失败（HTTP '+response.status+(errDetail?'：'+errDetail:'')+'）');
+      const failure=new Error((isModel?'整理模型':'搜索服务')+'请求失败（HTTP '+response.status+(errDetail?'：'+errDetail:'')+'）');
+      failure.status=response.status;throw failure;
     }
     const data=await response.json();wrCheck(job);
+    if(data?.error){
+      const failure=new Error((isModel?'整理模型':'搜索服务')+'返回错误（'+wrText(redactDiagnosticWithKeys(data.error.message||String(data.error),[job.apiKey,job.searchKey]),120)+'）');
+      failure.status=Number(data.error.code);throw failure;
+    }
     if(ctrl.signal.aborted)throw new Error('请求超时');
     return data;
   }finally{clearTimeout(timer);job.controllers.delete(ctrl)}
@@ -12798,9 +12898,9 @@ function wrQueries(items,job,limit){
   return out;
 }
 async function wrSearchBatch(job,queries,round){
-  let cursor=0;
+  let cursor=0,stopError=null;
   const worker=async()=>{
-    while(cursor<queries.length){
+    while(!stopError&&cursor<queries.length){
       wrCheck(job);const item=queries[cursor++];
       const entry={...item,round,count:0,error:'',attempted:true};job.trace.push(entry);
       try{
@@ -12838,17 +12938,21 @@ async function wrSearchBatch(job,queries,round){
           const old=job.pool.find(x=>x.url===url);
           if(old){
             if(!old.content.includes(snippet)&&snippet){
-              old.content=wrText(old.content,3200)+'\n[补查片段]\n'+snippet;
+              old.content=snippet+'\n[此前片段]\n'+wrText(old.content,3200);
+              if(r.evidenceKind&&r.evidenceKind!=='web_excerpt')old.evidenceKind=r.evidenceKind;
               old.round=Math.max(old.round,round);
             }
             continue;
           }
           job.pool.push({id:job.pool.length+1,url,title:wrText(r.title,140)||url,content,date:wrText(r.published_date,80),round,lang:item.lang,excerpted:true,evidenceKind:r.evidenceKind||'web_excerpt'});
         }
-      }catch(e){wrCheck(job);entry.error=e.name==='AbortError'?'检索超时':(job.searchEngine==='exa'&&/failed to fetch|load failed|network/i.test(String(e.message||''))?'Exa 请求未完成：可能是网络或跨域限制，无法据此判断余额；可改用 OpenRouter 联网或 Tavily':wrText(e.message,140))}
+      }catch(e){wrCheck(job);entry.error=e.name==='AbortError'?'检索超时':(job.searchEngine==='exa'&&/failed to fetch|load failed|network/i.test(String(e.message||''))?'Exa 请求未完成：可能是网络或跨域限制，无法据此判断余额；可改用 OpenRouter 联网或 Tavily':wrText(e.message,140));
+        if([401,402,403,429,432,433].includes(e.status))stopError=e;
+      }
     }
   };
   await Promise.all([worker(),worker()]);wrCheck(job);
+  if(stopError)throw stopError;
 }
 function wrEvidence(job,preferRound=0){
   const rows=[...job.pool];
@@ -12887,6 +12991,8 @@ function wrIdentity(raw,job,sources){
   if(normKind!==job.kind)reasons.push('类型待核对');
   if(!origOk)reasons.push('原名待核对');
   if(!wrFuzzyHit(job.title,support))reasons.push('中文名与候选作品的对应关系待核对');
+  if(!evidence.some(e=>sources.some(s=>s.id===e.id&&(!s.evidenceKind||s.evidenceKind==='web_excerpt'))))reasons.push('缺少可核对的原文引句');
+  if(job.creator&&creator&&!wrFuzzyHit(creator,job.creator)&&!wrFuzzyHit(job.creator,creator))reasons.push('作者或导演与记录不一致');
   if(!creatorOk)reasons.push('作者/导演待核对');
   if(!langOk)reasons.push('原语言待核对');
   const year=wrText(raw.year,20);
@@ -13105,7 +13211,8 @@ function wrCommit(job,identity,digest){
   job.commitStarted=true; // 写入/并发冲突失败后不再用兜底路径重试覆盖。
   const dossier=wrDossier(job,identity,digest);
   let target=job.targetId?getVaultTarget(job.domain,job.targetId):null;
-  if(job.targetId&&(!target||target.title!==job.title||JSON.stringify(target.plotVault||null)!==job.snapshot))throw new Error('检索期间作品或暗盒已被修改，本次结果未覆盖它。请重新选择作品后再查。');
+  if(job.targetId&&(!target||target.title!==job.title||(target.author||target.creator||'')!==job.creator||
+    (job.domain==='media'&&(target.kind||'movie')!==job.mediaKind)||JSON.stringify(target.plotVault||null)!==job.snapshot))throw new Error('检索期间作品或暗盒已被修改，本次结果未覆盖它。请重新选择作品后再查。');
   if(!target){
     loadReading();loadMedia();
     const items=job.domain==='reading'?readingData.books:mediaStore.items;
@@ -13114,11 +13221,14 @@ function wrCommit(job,identity,digest){
     const confirmedCreator=identity.unconfirmed?(job.creator||''):identity.creator;
     if(job.domain==='reading'){target.author=confirmedCreator;target.isFocus=false}else{target.creator=confirmedCreator;target.kind=job.mediaKind}
   }
-  const old=target.plotVault;
+  // 重整已保存的本轮补充时，从补充前的版本重新合并，保留原笔记，避免重复追加。
+  const old=job.rawAlreadySaved&&job.appendMerge?JSON.parse(job.baseVault):target.plotVault;
+  if(identity.unconfirmed&&old?.text&&!job.appendMerge&&!job.rawAlreadySaved)
+    throw Error('作品身份待核，未替换已有暗盒。核对后可选择追加合并。');
   let finalText=dossier.text,mergedSources=dossier.sources;
   const idMap=new Map();
   if(job.appendMerge&&old?.text){
-    mergedSources=(old.sources||[]).map((x,i)=>({...x,id:Number(x.id)||i+1}));
+    mergedSources=(Array.isArray(old.sources)?old.sources:[]).map((x,i)=>typeof x==='string'?{url:x,title:x,id:i+1}:{...x,id:Number(x?.id)||i+1});
     const occupied=new Set(mergedSources.map(x=>Number(x.id)));
     for(const m of old.text.matchAll(/\[来源(\d+)\]/g))occupied.add(Number(m[1]));
     for(const source of dossier.sources){
@@ -13136,13 +13246,21 @@ function wrCommit(job,identity,digest){
     for(const key of Object.keys(WR_SECTIONS))sections[key]=[...(old.research.sections[key]||[]),...(sections[key]||[])];
   }
   if(!job.targetId)(job.domain==='reading'?readingData.books:mediaStore.items).unshift(target);
-  target.plotVault={text:finalText,source:'work_research',updatedAt:Date.now(),revision:uid(),keepForever:!!old?.keepForever,isAnthology:wrIsAnthology(job)||!!old?.isAnthology,sources:mergedSources,
+  target.plotVault={text:finalText,...(job.appendMerge&&old?.searchText&&old.searchText!==old.text?{searchText:old.searchText}:{}),source:'work_research',updatedAt:Date.now(),revision:uid(),keepForever:!!old?.keepForever,isAnthology:wrIsAnthology(job)||!!old?.isAnthology,sources:mergedSources,
     research:{version:3,identity:{...identity,evidence:(identity.evidence||[]).map(e=>({...e,id:idMap.get(e.id)||e.id}))},isAnthology:wrIsAnthology(job),sections,gaps:digest.gaps,rejected:digest.rejected,rawFallback:!!digest.rawFallback,queries:job.trace,model:job.modelId,searchEngine:job.searchEngine,searchRequests:job.searches,modelRequests:job.models}};
-  if(!saveVaultDomain(job.domain,true))throw new Error('研究已完成，但本地保存失败。请先导出备份并检查存储空间；未报告保存成功。');
+  if(!saveVaultDomain(job.domain,true)){
+    if(job.domain==='reading')loadReading();else{mediaStore={v:1,items:[]};loadMedia()}
+    throw new Error('研究已完成，但本地保存失败。请先导出备份并检查存储空间；未报告保存成功。');
+  }
   workResearchDraft=null;
   return target;
 }
 
+function wrUsage(job){
+  return (job.noNewEvidence?'补查没有新增可用片段，已省去第二轮长整理。\n':'')+
+    '本轮搜索 '+job.searches+' 次'+(job.searches&&job.searchEngine==='openrouter'?'（联网模型也计费）':'')+
+    '，整理流程模型 '+job.models+' 次，额外兼容重试 '+(job.retries||0)+' 次。';
+}
 function jobAppendRequested(){return !!$('wrAppendMerge')?.checked}
 async function startWorkResearch(reuseDraft=false){
   if(workResearchJob)return;
@@ -13168,17 +13286,30 @@ async function startWorkResearch(reuseDraft=false){
   }
   const canReuse=!!(reuseDraft&&workResearchDraft&&workResearchDraft.pool?.length&&workResearchDraft.identity&&wrDraftMatches(domain,title,target?.id));
   if(reuseDraft&&!canReuse){wrStatus('没有匹配的可重用草稿，未发起搜索。请重新选择原作品，或明确点击开始深查。');return}
+  if(canReuse){
+    const d=workResearchDraft;
+    if(d.savedSnapshot!==JSON.stringify(target?.plotVault||null)||(target&&(target.author||target.creator||'')!==d.creator)||
+       (domain==='media'&&d.mediaKind!==(target?.kind||$('wrMediaKind').value))){
+      wrStatus('作品信息或暗盒已变动，旧草稿没有写入，也未发起请求。请重新核对作品。');return;
+    }
+    if(wrText($('wrHint').value,300)&&wrText($('wrHint').value,300)!==d.hint){
+      wrStatus('填写的线索与原草稿不同。请清空新线索以复用原网页，或开始新检索。');return;
+    }
+  }
   if(target?.plotVault?.text&&!jobAppendRequested()&&!confirm(`《${title}》已有暗盒。新资料整理成功后将替换现有暗盒；失败或取消时保留原内容。继续吗？`))return;
   const job={domain,kind:domain==='reading'?'book':'media',mediaKind:target?.kind||($('wrMediaKind').value==='tv'?'tv':'movie'),title,targetId:target?.id||'',snapshot:JSON.stringify(target?.plotVault||null),
     hint:wrText($('wrHint').value,300),note:wrText(target?.note,300),isAnthology:!!$('wrAnthology')?.checked,appendMerge:!!$('wrAppendMerge')?.checked,creator:target?.author||target?.creator||'',modelId,apiKey,searchKey,searchEngine,epoch:vaultEpoch,
     searches:0,models:0,queries:new Set(),trace:[],pool:[],controllers:new Set(),cancelled:false};
+  job.baseVault=job.snapshot;
   if(canReuse){
     job.draftSavedRevision=workResearchDraft.savedRevision||'';
     job.rawAlreadySaved=!!(job.draftSavedRevision&&target?.plotVault?.revision===job.draftSavedRevision);
+    if(job.rawAlreadySaved)job.baseVault=workResearchDraft.baseVault;
     job.hint=workResearchDraft.hint??job.hint;
     job.isAnthology=workResearchDraft.isAnthology??job.isAnthology;
     job.searchEngine=workResearchDraft.searchEngine||job.searchEngine;
   }
+  if(!canReuse)workResearchDraft=null;
   workResearchJob=job;wrBusy(true);
   clearSearchSelection();
   let identity=null,bestDigest=null;
@@ -13219,25 +13350,29 @@ async function startWorkResearch(reuseDraft=false){
       const followup=wrQueries(more,job,4);
       if(followup.length&&searchKey){
         wrStatus('3/4 · 资料还有缺口，进行最后一轮定向补查…');
+        const before=new Set(sources.map(s=>wrNorm(wrText(s.content,2000))));
         await wrSearchBatch(job,followup,3);
         wrRememberDraft(job,identity);
-        sources=wrEvidence(job,3);
-        const used=new Set(Object.values(digest.sections).flat().flatMap(x=>x.evidence.map(e=>e.id)));
-        const fresh=sources.filter(x=>x.round===3&&!used.has(x.id)).slice(0,8);
-        const ordered=[...fresh,...job.pool.filter(x=>used.has(x.id)),...sources];
-        sources=ordered.filter((x,i)=>ordered.findIndex(y=>y.id===x.id)===i).slice(0,WR_LIMITS.sources);
-        const finalDigest=await wrSynthesize(job,identity,sources,true);
-        // 按栏目保留初轮已有成果；终轮没写出来的栏目不能凭空消失。
-        if(bestDigest){
-          for(const key of Object.keys(WR_SECTIONS)){
-            if(!finalDigest.sections[key]?.length&&bestDigest.sections[key]?.length){
-              finalDigest.sections[key]=bestDigest.sections[key];
-              finalDigest.accepted+=bestDigest.sections[key].length;
+        const candidates=wrEvidence(job,3);
+        // 只在模型能看到新增证据时才付出第二次长整理的成本。
+        const fresh=candidates.filter(s=>s.round===3&&!before.has(wrNorm(wrText(s.content,2000)))).slice(0,8);
+        if(fresh.length){
+          const used=new Set(Object.values(digest.sections).flat().flatMap(x=>x.evidence.map(e=>e.id)));
+          const ordered=[...fresh,...job.pool.filter(x=>used.has(x.id)),...candidates];
+          sources=ordered.filter((x,i)=>ordered.findIndex(y=>y.id===x.id)===i).slice(0,WR_LIMITS.sources);
+          const finalDigest=await wrSynthesize(job,identity,sources,true);
+          // 按栏目保留初轮已有成果；终轮没写出来的栏目不能凭空消失。
+          if(bestDigest){
+            for(const key of Object.keys(WR_SECTIONS)){
+              if(!finalDigest.sections[key]?.length&&bestDigest.sections[key]?.length){
+                finalDigest.sections[key]=bestDigest.sections[key];
+                finalDigest.accepted+=bestDigest.sections[key].length;
+              }
             }
           }
-        }
-        digest=finalDigest;
-        bestDigest=digest.accepted?digest:bestDigest;
+          digest=finalDigest;
+          bestDigest=digest.accepted?digest:bestDigest;
+        }else job.noNewEvidence=true;
       }
     }
     wrCheck(job);
@@ -13258,11 +13393,11 @@ async function startWorkResearch(reuseDraft=false){
     if(usedFallback){
       // 保留草稿以便用户想换模型时 0 搜索费重新整理
       wrRememberDraft(job,identity,saved);
-      wrStatus(`已将本轮搜到的 ${digest.accepted} 条网页线索/简介存入《${saved.title}》暗盒（未找到完整剧情，已标注仅供参考，屁屁聊天时能先了解大致背景）。\n实际请求：${job.searches} 次搜索、${job.models} 次模型。`);
+      wrStatus(`已将本轮搜到的 ${digest.accepted} 条网页线索/简介存入《${saved.title}》暗盒（未找到完整剧情，已标注仅供参考，屁屁聊天时能先了解大致背景）。\n${wrUsage(job)}`);
     }else{
       const covered=Object.entries(WR_SECTIONS).filter(([k])=>k!=='conflicts'&&digest.sections[k].length).map(([,v])=>v);
       const uncNote=identity.unconfirmed?'（部分原名/作者信息未完全核实，已标注仅供参考）\n':'';
-      wrStatus(`已存入《${saved.title}》暗盒。\n${uncNote}有资料：${covered.join('、')||'仅来源分歧'}。\n${digest.sections.trick.length?'诡计部分有来源笔记，仍可能不完整。':'核心诡计：暂缺可用依据。'}\n${digest.sections.ending.length?'结局部分有来源笔记。':'结局：暂缺可用依据。'}\n实际请求：${job.searches} 次搜索、${job.models} 次模型。正文已隐藏，之后可按阅读/观影进度讨论。`);
+      wrStatus(`已存入《${saved.title}》暗盒。\n${uncNote}有资料：${covered.join('、')||'仅来源分歧'}。\n${digest.sections.trick.length?'诡计部分有来源笔记，仍可能不完整。':'核心诡计：暂缺可用依据。'}\n${digest.sections.ending.length?'结局部分有来源笔记。':'结局：暂缺可用依据。'}\n${wrUsage(job)}正文已隐藏，之后可按阅读/观影进度讨论。`);
     }
   }catch(e){
     const msg=e.name==='AbortError'?'请求超时。':wrText(e.message,420);
@@ -13285,7 +13420,10 @@ async function startWorkResearch(reuseDraft=false){
     const hint=workResearchDraft&&workResearchDraft.pool?.length?'\n💡 已搜到的网页已暂存，可直接点下方「仅重试整理」复用，不再重复扣搜索额度。':'';
     if(workResearchJob===job)wrStatus(msg+saveError+hint);
   }finally{
-    if(workResearchJob===job){workResearchJob=null;wrBusy(false)}
+    if(workResearchJob===job){
+      if(!$('wrStatus').textContent.includes(wrUsage(job)))wrStatus($('wrStatus').textContent+'\n'+wrUsage(job));
+      workResearchJob=null;wrBusy(false);
+    }
     job.controllers.forEach(c=>c.abort());job.controllers.clear();job.apiKey='';job.searchKey='';
   }
 }

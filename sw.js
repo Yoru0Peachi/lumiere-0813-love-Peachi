@@ -1,5 +1,5 @@
 // ==========================================================
-// 🍑 屁桃星离线小屋 Service Worker · v7.11.19
+// 🍑 屁桃星离线小屋 Service Worker · v7.11.20
 // 策略：network-first —— 联网时永远拿最新版（成功后可靠更新缓存），
 //       断网或服务器出错(5xx等)时从缓存开小屋；回忆本来就住在IndexedDB里，一条不少。
 // API请求（openrouter.ai / tavily 等跨域）完全不拦截，直接走网络。
@@ -48,7 +48,7 @@
 // v7.9.10: 修复书影深查在 Gemini 2.5 Flash / GLM 等小模型上的长度截断与JSON格式失败：自动控制思考预算并支持HTTP 400参数回退；第3步整理改用稳健结构化Markdown+严格[来源N]核验（彻底告别巨型JSON引号崩溃）；新增搜索草稿暂存「仅重试整理（0搜索费）」与脱敏阶段诊断。
 // Scope-specific cache names keep installations in sibling paths independent.
 const CACHE_PREFIX='peachstation-'+encodeURIComponent(new URL(self.registration.scope).pathname)+'-';
-const CACHE=CACHE_PREFIX+'v7.11.19';
+const CACHE=CACHE_PREFIX+'v7.11.20';
 const SHELL=['./','./index.html','./manifest.json','./icon-192.png','./icon-512.png','./apple-touch-icon.png'];
 const SHELL_URLS=new Set(SHELL.map(path=>new URL(path,self.registration.scope).href));
 

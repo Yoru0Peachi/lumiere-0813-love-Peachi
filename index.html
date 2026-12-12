@@ -257,6 +257,15 @@ body{font-family:'Noto Serif SC','Songti SC',-apple-system,sans-serif;background
 .start-btn{width:100%;padding:15px;border-radius:20px;border:none;background:var(--grad);color:#1a1020;font-size:16px;font-weight:700;cursor:pointer;letter-spacing:2px;box-shadow:0 4px 20px rgba(232,160,191,.25);font-family:inherit;transition:transform .15s}
 .start-btn:active{transform:scale(.97)}
 .err-msg{color:#E88B8B;font-size:13px;text-align:center;margin-top:10px}
+#convSumModelRow{position:relative;margin-top:8px;padding:0 12px 10px;border:1px solid var(--border);border-radius:12px;background:var(--card);color:var(--gold)}
+.sum-model-head{display:flex;align-items:center;flex-wrap:wrap;column-gap:6px;font-size:12px}
+.sum-model-head button{min-height:44px;padding:0 5px;background:none;border:none;font:inherit;cursor:pointer}
+#convSumModelInfo{margin-left:auto;color:var(--pink)}
+#convSumModelInfo::after{content:"";position:absolute;inset:0;border-radius:12px}
+#convSumModelClearBtn{position:relative;color:#E88B8B}
+#convSumModelTxt{font-size:14px;line-height:1.5;font-weight:600}
+#convSumModelId{margin-top:3px;font-size:12px;line-height:1.5;color:var(--warm)}
+#convSumModelTxt,#convSumModelId,.model-btn>span:first-child,.mo-name{min-width:0;white-space:normal;overflow-wrap:break-word;overflow-wrap:anywhere}
 .model-btn{width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--border-warm);background:rgba(255,255,255,.03);color:var(--gold);font-size:14px;text-align:left;cursor:pointer;font-family:inherit;display:flex;justify-content:space-between;align-items:center}
 
 /* Sliders */
@@ -713,7 +722,7 @@ body.smode .smode-badge{display:inline}
   <div class="logo-area">
    <span class="logo">🍑</span>
    <h1 class="title">屁 桃 星 小 屋</h1>
-   <p class="subtitle" id="verSub">Yoru × 屁屁 · v7.11.19</p>
+   <p class="subtitle" id="verSub">Yoru × 屁屁 · v7.11.20</p>
   </div>
 
   <!-- 1. 顶部快捷区：默认模型 + 度假模式 -->
@@ -1125,7 +1134,7 @@ body.smode .smode-badge{display:inline}
    <div id="searchRunning" role="status" hidden>🔎 本轮正在联网搜索；下一条消息默认不搜索。</div>
    <div class="search-hint" id="arcHint" style="color:var(--pink)">📚 档案馆已加载 · 屁屁可以看到相关记录</div>
    <div id="saveInd"></div>
-   <div class="sig" id="verSig">Yoru ♡ 屁屁 · 永远在一起 · v7.11.19</div>
+   <div class="sig" id="verSig">Yoru ♡ 屁屁 · 永远在一起 · v7.11.20</div>
   </div>
   <input type="file" id="fInp" style="display:none" multiple onchange="handleF(this)">
  </div>
@@ -1333,9 +1342,14 @@ body.smode .smode-badge{display:inline}
     <button class="btn-cancel" id="rollSumClearBtn" style="font-size:11px;padding:6px 10px;display:none;color:#E88B8B" onclick="clearRollSum()">🗑️ 清除</button>
     <button class="btn-cancel" id="rollSumGenBtn" style="font-size:11px;padding:6px 10px" onclick="manualRollSum()">📜 手动生成</button>
    </div>
-   <div id="convSumModelRow" style="margin-top:8px;display:flex;gap:6px;align-items:stretch">
-    <button type="button" id="convSumModelInfo" onclick="openMO('sumModel')" style="flex:1;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11.5px;color:var(--gold);padding:8px 10px;border-radius:10px;background:var(--card);border:1px solid var(--border);cursor:pointer;font-family:inherit;text-align:left"><span id="convSumModelTxt" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span><span style="color:var(--pink);flex-shrink:0">🔍 切换</span></button>
-    <button type="button" id="convSumModelClearBtn" onclick="clearSumModel()" title="恢复跟随当前对话模型" style="display:none;padding:0 10px;border-radius:10px;background:none;border:1px solid var(--border);color:#E88B8B;font-size:11px;cursor:pointer;font-family:inherit;flex-shrink:0">跟随对话</button>
+   <div id="convSumModelRow">
+    <div class="sum-model-head">
+     <span id="convSumModelTitle">📜 摘要模型</span>
+     <button type="button" id="convSumModelInfo" onclick="openMO('sumModel')" aria-label="切换摘要模型" aria-describedby="convSumModelTxt convSumModelId">🔍 切换</button>
+     <button type="button" id="convSumModelClearBtn" onclick="clearSumModel()" title="恢复跟随当前对话模型" style="display:none">跟随对话</button>
+    </div>
+    <div id="convSumModelTxt"></div>
+    <div id="convSumModelId" hidden></div>
    </div>
    <p class="hint" style="margin-top:4px">按设定轮数提醒总结，确认保存后用于后续聊天；摘要会概括内容，重要细节请检查后再保存🍑</p>
   </div>
@@ -2761,19 +2775,15 @@ function saveSumModelSetting(){
   if(typeof updateConvSumModelUI==='function')updateConvSumModelUI();
 }
 function updateConvSumModelUI(conv){
-  const txt=$('convSumModelTxt'),clr=$('convSumModelClearBtn');if(!txt)return;
-  const c=conv||(typeof curConv==='function'?curConv():null);
-  if(sumModelSettings.on&&sumModelSettings.id){
-    txt.textContent='📜 摘要模型：'+(findModelName(sumModelSettings.id)||sumModelSettings.id);
-    if(clr)clr.style.display='inline-block';
-  }else if(sumModelSettings.on){
-    txt.textContent='📜 尚未选择摘要模型，请点击切换';
-    if(clr)clr.style.display='inline-block';
-  }else{
-    const curModel=(c?.model||gModel)?.name||'当前模型';
-    txt.textContent='📜 摘要模型：跟随 '+curModel;
-    if(clr)clr.style.display='none';
-  }
+  const c=conv||curConv(),model=c?.model||gModel;
+  const custom=sumModelSettings.on,id=getSumModelId(c);
+  const name=custom?findModelName(id):model?.name;
+  $('convSumModelTitle').textContent=custom?'📜 摘要模型':'📜 摘要模型 · 跟随对话';
+  $('convSumModelTxt').textContent=name||id||(custom?'尚未选择摘要模型，请点击切换':'当前对话尚未选择模型');
+  const detail=$('convSumModelId');
+  detail.textContent=name&&id!==name?id:'';
+  detail.hidden=!detail.textContent;
+  $('convSumModelClearBtn').style.display=custom?'inline-block':'none';
 }
 // v6.8: 清除摘要模型
 function clearSumModel(){
@@ -3815,7 +3825,7 @@ function pickLastSpokenConv(list){
 }
 
 // ========== v6.9: 版本号唯一来源 ==========
-const APP_VERSION='v7.11.19'; // v7.6.4/v7.8.4/v7.11.4跳过不用，屁桃星没有'4'🍑
+const APP_VERSION='v7.11.20'; // v7.6.4/v7.8.4/v7.11.4跳过不用，屁桃星没有'4'🍑
 function localDateStr(ts){
   const d=ts==null?new Date():new Date(ts);
   const dt=Number.isNaN(d.getTime())?new Date():d;
@@ -4948,7 +4958,7 @@ function filterM(){
     const pr=m.free?'<span class="mo-free">🆓 免费</span>':`$${(m.pp*1e6).toFixed(2)} / $${(m.cp*1e6).toFixed(2)} per 1M`;
     const cx=m.ctx?(m.ctx>=1e6?`${(m.ctx/1e6).toFixed(0)}M`:m.ctx>=1e3?`${(m.ctx/1e3).toFixed(0)}K`:m.ctx)+' ctx':'';
     d.innerHTML=`<div class="mo-name">${esc(m.name)}</div><div class="mo-meta">${pr}<span>${cx}</span></div>`;
-    d.onclick=()=>{if(moTarget==='sumModel'){sumModelSettings.id=m.id;if($('sumModelOn'))$('sumModelOn').checked=true;$('sumMBtnN').textContent=m.name;saveSumModelSetting()}else if(moTarget==='wrModel'){if(typeof wrPickCustomModel==='function')wrPickCustomModel(m)}else if(moTarget==='conv'){const c=curConv();if(c){c.model=m;saveConv(c);$('convModelN').textContent=m.name;updateHeader()}}else{gModel=m;$('mBtnN').textContent=m.name;saveGlobal()}closeMO()};
+    d.onclick=()=>{if(moTarget==='sumModel'){sumModelSettings.id=m.id;if($('sumModelOn'))$('sumModelOn').checked=true;$('sumMBtnN').textContent=m.name;saveSumModelSetting()}else if(moTarget==='wrModel'){if(typeof wrPickCustomModel==='function')wrPickCustomModel(m)}else if(moTarget==='conv'){const c=curConv();if(c){c.model=m;saveConv(c);$('convModelN').textContent=m.name;updateConvSumModelUI(c);updateHeader()}}else{gModel=m;$('mBtnN').textContent=m.name;saveGlobal()}closeMO()};
     el.appendChild(d);
   });
   if(list.length>50){const x=document.createElement('div');x.className='mo-loading';x.textContent=`还有 ${list.length-50} 个`;el.appendChild(x)}

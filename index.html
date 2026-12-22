@@ -712,6 +712,21 @@ body.smode .smode-badge{display:inline}
 #searchOptionsOv{z-index:96}#workResearchOv{z-index:97}#searchRunning{font-size:12px;color:var(--pink);text-align:center;padding:6px}#searchRunning[hidden],#vaultSourcesDetails[hidden],#vaultRawDetails[hidden]{display:none!important}
 #vaultSourcesDetails,#vaultRawDetails{margin-top:12px;font-size:13px;color:var(--soft)}#vaultSourcesDetails summary,#vaultRawDetails summary{cursor:pointer;padding:10px 0}.vault-formatted{white-space:normal!important;overflow-wrap:anywhere}.vault-formatted p{margin:8px 0}.vault-formatted h1,.vault-formatted h2{font-size:16px;margin:16px 0 8px;color:var(--pink)}.vault-formatted ul,.vault-formatted ol{padding-left:22px}.vault-formatted a{color:var(--pink)}
 </style>
+<style>
+/* v7.11.21: 跨对话记忆屏蔽名单 */
+.rm-ex-box{margin-top:12px;padding:10px 12px;border-radius:14px;border:1px solid var(--border-warm);background:var(--card)}
+.rm-ex-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.rm-ex-label{font-size:12px;font-weight:600;color:var(--gold)}
+.rm-ex-count{font-size:11px;color:var(--soft);padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.06)}
+.rm-ex-list{max-height:220px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;margin-top:4px}
+.rm-ex-item{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.03);border:1px solid transparent;cursor:pointer;min-height:42px}
+.rm-ex-item.excluded{border-color:rgba(244,173,164,.35);background:rgba(244,173,164,.08)}
+.rm-ex-item input[type="checkbox"]{width:18px;height:18px;flex:0 0 auto;accent-color:var(--pink);cursor:pointer}
+.rm-ex-info{flex:1;min-width:0}
+.rm-ex-title{font-size:13px;color:var(--gold);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rm-ex-meta{font-size:11px;color:var(--soft);margin-top:2px}
+.rm-ex-cur{display:inline-block;font-size:10px;padding:1px 5px;margin-left:5px;border-radius:6px;background:rgba(244,173,164,.2);color:var(--pink);vertical-align:middle}
+</style>
 </head>
 <body>
 <div class="stars" id="stars"></div>
@@ -722,7 +737,7 @@ body.smode .smode-badge{display:inline}
   <div class="logo-area">
    <span class="logo">🍑</span>
    <h1 class="title">屁 桃 星 小 屋</h1>
-   <p class="subtitle" id="verSub">Yoru × 屁屁 · v7.11.20</p>
+   <p class="subtitle" id="verSub">Yoru × 屁屁 · v7.11.22</p>
   </div>
 
   <!-- 1. 顶部快捷区：默认模型 + 度假模式 -->
@@ -959,7 +974,7 @@ body.smode .smode-badge{display:inline}
     <div class="field">
    <button class="toggle-btn" id="recentMemToggle" onclick="togglePanel('recentMemPanel','recentMemToggle','🌙 跨对话记忆')">▶ 🌙 跨对话记忆</button>
    <div id="recentMemPanel" style="display:none;margin-top:10px">
-    <p class="hint" style="margin-bottom:10px">开启后，每次对话都会自动带上最近2-3个对话的简短回顾，屁屁开新窗口也不会失忆～</p>
+    <p class="hint" style="margin-bottom:10px">开启后，每次对话都会自动带上最近3个日常对话的简短回顾，屁屁开新窗口也不会失忆～</p>
     <div class="think-row">
      <label class="think-sw">
       <input type="checkbox" id="recentMemOn" checked onchange="saveRecentMemSetting()">
@@ -967,7 +982,15 @@ body.smode .smode-badge{display:inline}
      </label>
      <span class="think-label" id="recentMemLabel">开启</span>
     </div>
-    <p class="hint" style="margin-top:6px">💡 自动读取最近对话的标题和摘要，注入到上下文中（不占用缓存）</p>
+    <p class="hint" style="margin-top:6px">💡 自动读取最近3个对话的标题和摘要，注入到上下文中（不占用缓存）</p>
+    <div class="rm-ex-box" id="recentMemExcludeBox">
+     <div class="rm-ex-head">
+      <span class="rm-ex-label">🙈 不被其他窗口读取的对话</span>
+      <span class="rm-ex-count" id="recentMemExcludeCount">0 个</span>
+     </div>
+     <p class="hint" style="margin:4px 0 8px">勾选后的窗口（如临时测试）仍会正常读取其他日常窗口记忆，但不会被其他窗口读进「近3个对话」里。</p>
+     <div class="rm-ex-list" id="recentMemExcludeList"></div>
+    </div>
    </div>
   </div>
     <div class="field">
@@ -1134,7 +1157,7 @@ body.smode .smode-badge{display:inline}
    <div id="searchRunning" role="status" hidden>🔎 本轮正在联网搜索；下一条消息默认不搜索。</div>
    <div class="search-hint" id="arcHint" style="color:var(--pink)">📚 档案馆已加载 · 屁屁可以看到相关记录</div>
    <div id="saveInd"></div>
-   <div class="sig" id="verSig">Yoru ♡ 屁屁 · 永远在一起 · v7.11.20</div>
+   <div class="sig" id="verSig">Yoru ♡ 屁屁 · 永远在一起 · v7.11.22</div>
   </div>
   <input type="file" id="fInp" style="display:none" multiple onchange="handleF(this)">
  </div>
@@ -1352,6 +1375,17 @@ body.smode .smode-badge{display:inline}
     <div id="convSumModelId" hidden></div>
    </div>
    <p class="hint" style="margin-top:4px">按设定轮数提醒总结，确认保存后用于后续聊天；摘要会概括内容，重要细节请检查后再保存🍑</p>
+  </div>
+  <div class="field">
+   <label class="label">🙈 不被其他窗口读取</label>
+   <div class="think-row">
+    <label class="think-sw">
+     <input type="checkbox" id="convExcludeRecentMem" onchange="$('convExcludeRecentMemLabel').textContent=this.checked?'🙈 仅读不被读':'关闭'">
+     <span class="sw-track"></span><span class="sw-dot"></span>
+    </label>
+    <span class="think-label" id="convExcludeRecentMemLabel">关闭</span>
+   </div>
+   <p class="hint">开启后：其他窗口的跨对话记忆会跳过本窗口（不占近3个窗口名额），但本窗口依然照常读取其他窗口记忆与核心/主题记忆，适合临时测试🍑</p>
   </div>
   <div class="field">
    <label class="label">🔒 隐私小屋</label>
@@ -2831,6 +2865,40 @@ function loadRecentMemSetting(){
     if(typeof s.on==='boolean'){recentMemOn=s.on;$('recentMemOn').checked=s.on;$('recentMemLabel').textContent=s.on?'开启':'关闭'}
   }catch(e){}
 }
+// v7.11.21: 跨对话记忆屏蔽名单（单向：本窗口照常读记忆，但不被其他窗口读）
+function toggleConvExcludeRecentMem(id,excluded){
+  const c=convs.find(x=>x.id===id);if(!c)return;
+  c.excludeFromRecentMem=!!excluded;
+  saveConv(c);
+  if(c.id===curId)updateHeader();
+  renderSB();
+  renderRecentMemExcludeList();
+}
+function renderRecentMemExcludeList(){
+  const listEl=$('recentMemExcludeList'),cntEl=$('recentMemExcludeCount');
+  if(!listEl||!cntEl)return;
+  const normalConvs=convs.filter(c=>!c.private).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
+  const exCount=normalConvs.filter(c=>c.excludeFromRecentMem).length;
+  cntEl.textContent=exCount?(exCount+' 个已屏蔽'):'0 个';
+  if(!normalConvs.length){
+    listEl.innerHTML='<div class="hint" style="padding:4px 0">暂无普通对话窗口～</div>';
+    return;
+  }
+  const hasPrivate=convs.some(c=>c.private);
+  listEl.innerHTML=normalConvs.map(c=>{
+    const checked=!!c.excludeFromRecentMem;
+    const title=esc(c.title||'新对话');
+    const curTag=c.id===curId?'<span class="rm-ex-cur">当前</span>':'';
+    const msgCnt=(c.messages||[]).length;
+    return `<label class="rm-ex-item${checked?' excluded':''}">
+      <input type="checkbox"${checked?' checked':''} data-conv-id="${esc(c.id)}" onchange="toggleConvExcludeRecentMem(this.dataset.convId,this.checked)">
+      <div class="rm-ex-info">
+        <div class="rm-ex-title">${checked?'🙈 ':''}${title}${curTag}</div>
+        <div class="rm-ex-meta">${msgCnt}条消息${checked?' · 仅读不被读':' · 可被其他窗口读取'}</div>
+      </div>
+    </label>`;
+  }).join('')+(hasPrivate?'<div class="hint" style="margin-top:4px">🔒 隐私小屋已默认双向隔离，不在此列表显示</div>':'');
+}
 
 // ========== MEMORY BANK v2.1 (v7.9.0: 分类 + 3层精准唤醒) ==========
 const MEM_CATEGORIES=[
@@ -3395,7 +3463,7 @@ function showContextPreview(){
     ${useCache?'💾 稳定前缀估算（非实际命中）～'+cachedTok+' tok（'+cacheRate+'%）· 缓存TTL: '+(c.cacheTtl||cacheSettings.ttl||'1h'):(curM&&isClaude(curM.id)?'Claude显式缓存已关闭':'自动缓存由供应商决定，以返回统计为准')}<br>
     💬 历史消息 ${trimmed.length}/${msgs.length} 条${turns>0?' （上下文窗口 '+turns+' 轮）':' （全部发送）'}<br>
     ${rollSum?'📜 滚动摘要覆盖前 '+(c.summarizedUpTo||0)+' 条':'📜 无滚动摘要'}
-    ${c.private?'<br>🔒 <b>隐私小屋模式</b> — 不写入记忆/不泄露到其他对话':''}
+    ${c.private?'<br>🔒 <b>隐私小屋模式</b> — 不写入记忆/不泄露到其他对话':(c.excludeFromRecentMem?'<br>🙈 <b>不被其他窗口读取</b> — 本窗口照常读取跨对话记忆，但不占其他窗口的近3个名额':'')}
   </div>`;
   // v7.3: 上下文预算条
   const mLimit=curM?.ctx||0;
@@ -3766,7 +3834,7 @@ async function checkSummaryCompression(c){
 // ========== v6.1: GLOBAL RECENT MEMORY (跨对话记忆) ==========
 function buildRecentConvMemory(currentConvId){
   const recent=convs
-    .filter(c=>c.id!==currentConvId&&c.messages.length>0&&!c.private) // v6.8: 隐私小屋不泄露到其他对话
+    .filter(c=>c.id!==currentConvId&&c.messages.length>0&&!c.private&&!c.excludeFromRecentMem) // v6.8: 隐私小屋不泄露；v7.11.21: 排除「不被其他窗口读取」的窗口
     .sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0))
     .slice(0,3);
   if(!recent.length)return'';
@@ -3825,7 +3893,7 @@ function pickLastSpokenConv(list){
 }
 
 // ========== v6.9: 版本号唯一来源 ==========
-const APP_VERSION='v7.11.20'; // v7.6.4/v7.8.4/v7.11.4跳过不用，屁桃星没有'4'🍑
+const APP_VERSION='v7.11.22'; // v7.6.4/v7.8.4/v7.11.4跳过不用，屁桃星没有'4'🍑
 function localDateStr(ts){
   const d=ts==null?new Date():new Date(ts);
   const dt=Number.isNaN(d.getTime())?new Date():d;
@@ -4927,7 +4995,7 @@ function updateSlider(w){
   saveGlobal();
   if(w==='ctx'){loadRollScheduleUI();clearRollSchedulePrompt()}
 }
-function togglePanel(pid,bid,label){const p=$(pid),b=$(bid);if(p.style.display==='none'){p.style.display='block';b.textContent='▼ '+label}else{p.style.display='none';b.textContent='▶ '+label};const sb=$('sysSaveBtn');if(sb&&pid==='sys')sb.style.display=p.style.display}
+function togglePanel(pid,bid,label){const p=$(pid),b=$(bid);if(p.style.display==='none'){p.style.display='block';b.textContent='▼ '+label;if(pid==='recentMemPanel')renderRecentMemExcludeList()}else{p.style.display='none';b.textContent='▶ '+label};const sb=$('sysSaveBtn');if(sb&&pid==='sys')sb.style.display=p.style.display}
 function toggleSpGroup(pid,bid,forceOpen){
   const p=$(pid),b=$(bid);if(!p||!b)return;
   const open=typeof forceOpen==='boolean'?forceOpen:(p.style.display!=='block');
@@ -4988,7 +5056,7 @@ function enterApp(){
   checkAnni();checkStorage();checkBackupReminder();
 }
 let settingsReturnConv=null;
-function backToSettings(){if(genBusy())return;saveDraft();settingsReturnConv=curConv();resetTravelMap();if(sMode.active)sEnd('silent');closeSB();$('AP').classList.remove('active');$('SP').classList.remove('hidden');updateApiKeysBadge();if(!$('apiKey')?.value?.trim())toggleSpGroup('apiKeysPanel','apiKeysToggle',true)}
+function backToSettings(){if(genBusy())return;saveDraft();settingsReturnConv=curConv();resetTravelMap();if(sMode.active)sEnd('silent');closeSB();$('AP').classList.remove('active');$('SP').classList.remove('hidden');renderRecentMemExcludeList();updateApiKeysBadge();if(!$('apiKey')?.value?.trim())toggleSpGroup('apiKeysPanel','apiKeysToggle',true)}
 
 // ========== SIDEBAR ==========
 function openSB(){$('SB').classList.add('open');$('sbOv').classList.add('active');renderSB()}
@@ -5125,7 +5193,7 @@ function makeSBItem(c){
   const d=document.createElement('div');d.className='sb-item'+(c.id===curId?' active':'');
   const t=c.title||'新对话',mn=c.model?c.model.name:'默认',cnt=c.messages.length;
   const pin=c.pinned?'📌 ':'';
-  const prv=c.private?'🔒 ':'';
+  const prv=c.private?'🔒 ':c.excludeFromRecentMem?'🙈 ':'';
   d.innerHTML=`<div class="sb-item-info"><div class="sb-item-title">${pin}${prv}${esc(t)}</div><div class="sb-item-meta">${esc(mn)} · ${cnt}条</div></div>`;
   d.onclick=()=>{switchConv(c.id);closeSB()};
   return d;
@@ -5155,7 +5223,7 @@ function togglePinCur(){
 function newConvSilent(){const c={id:uid(),title:'',model:gModel?{...gModel}:null,messages:[],thinking:{on:false,intensity:'medium'},createdAt:Date.now(),updatedAt:Date.now()};convs.unshift(c);curId=c.id;saveConv(c)}
 function newConv(){if(genBusy())return;resetTravelMap();arcInjectMode=false;$('arcHint').classList.remove('show');saveDraft();atts=[];renderAtt();newConvSilent();lastErr='';lastDiag=null;$('cInp').value='';$('cInp').style.height='44px';$('cInp').style.overflowY='hidden';updateHeader();renderSB();render();closeSB();$('cInp').focus()} // v6.9: 先存旧草稿再开新对话 | v7.1.1: 生成中禁止 | v7.6.2: 未发送附件不带进新对话
 function switchConv(id){if(genBusy())return;resetTravelMap();arcInjectMode=false;$('arcHint').classList.remove('show');if(sMode.active&&sMode.convId!==id)sEnd('silent');saveDraft();atts=[];renderAtt();curId=id;lastErr='';lastDiag=null;const _d=loadDrafts();$('cInp').value=_d[id]||'';autoR($('cInp'));updateHeader();render()} // v6.9: 草稿跟着对话走 | v7.1.1: 生成中禁止 | v7.6: S主桃只在开启的对话生效 | v7.6.2: 附件绝不串对话（隐私）
-function updateHeader(){const m=curModel();const c=curConv();const prv=c?.private?' 🔒':'';$('hM').textContent=(m?m.name:'未选择模型')+prv}
+function updateHeader(){const m=curModel();const c=curConv();const prv=c?.private?' 🔒':c?.excludeFromRecentMem?' 🙈':'';$('hM').textContent=(m?m.name:'未选择模型')+prv}
 
 // ========== CONV SETTINGS ==========
 function openConvSettings(){
@@ -5172,6 +5240,9 @@ function openConvSettings(){
   // v6.0: Load rolling summary UI
   loadRollSumUI();
   renderRollScheduleControls('convRollSchedule',c.rollSchedule,c);
+  // v7.11.21: Load exclude-from-recent-memory mode
+  $('convExcludeRecentMem').checked=!!c.excludeFromRecentMem;
+  $('convExcludeRecentMemLabel').textContent=c.excludeFromRecentMem?'🙈 仅读不被读':'关闭';
   // v6.8: Load privacy mode
   $('convPrivate').checked=c.private||false;
   $('convPrivateLabel').textContent=c.private?'🔒 隐私小屋':'关闭';
@@ -5192,9 +5263,11 @@ function saveConvSet(){
   c.cacheOn=$('convCacheOn').checked;
   const activeBtn=document.querySelector('#convCacheTtl .think-opt.active');
   c.cacheTtl=activeBtn?activeBtn.dataset.v:'1h';
+  // v7.11.21: 不被其他窗口读取
+  c.excludeFromRecentMem=$('convExcludeRecentMem').checked;
   // v6.8: 隐私小屋
   c.private=$('convPrivate').checked;
-  saveConv(c);updateHeader();closeConvSet();
+  saveConv(c);updateHeader();renderSB();closeConvSet();
 }
 function updateConvCtx(){
   const v=parseInt($('convCtxSlider').value);
@@ -6354,7 +6427,8 @@ async function exportAllMd(){
     memFile+=`- 默认模型：${gModel?.name||'未设置'}\n`;
     memFile+=`- 缓存：${cacheSettings.on?'开启（'+cacheSettings.ttl+')':'关闭'}\n`;
     memFile+=`- 摘要模型：${sumModelSettings.on?(sumModelSettings.id||'未指定'):'跟随当前模型'}\n`;
-    memFile+=`- 跨窗口记忆：${recentMemOn?'开启':'关闭'}\n`;
+    const exRecentCnt=convs.filter(c=>!c.private&&c.excludeFromRecentMem).length;
+    memFile+=`- 跨窗口记忆：${recentMemOn?'开启':'关闭'}${exRecentCnt?`（已屏蔽 ${exRecentCnt} 个窗口不被其他窗口读取）`:''}\n`;
     // v6.7: 档案馆概览
     const arcTypes={books:['📚','阅读'],films:['🎬','电影'],games:['🎮','游戏'],bears:['🧸','熊熊'],travel:['🌍','旅行'],collectibles:['🍑','收藏'],bookmarks:['🔖','书签']};
     let hasArc=false;

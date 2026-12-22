@@ -1,9 +1,11 @@
 // ==========================================================
-// 🍑 屁桃星离线小屋 Service Worker · v7.11.20
+// 🍑 屁桃星离线小屋 Service Worker · v7.11.22
 // 策略：network-first —— 联网时永远拿最新版（成功后可靠更新缓存），
 //       断网或服务器出错(5xx等)时从缓存开小屋；回忆本来就住在IndexedDB里，一条不少。
 // API请求（openrouter.ai / tavily 等跨域）完全不拦截，直接走网络。
 // ⚠️ 每次发新版请同步更新下面的 CACHE 版本号（与 index.html 的 APP_VERSION 对应）
+// v7.11.22: 修复屏蔽名单返回时刷新及特殊对话 ID 的勾选处理。
+// v7.11.21: 跨对话记忆新增「不被其他窗口读取」单向开关（本窗口照常读记忆，但不被其他窗口读进近3个对话）。
 // v7.9.9: 搜索改为显式单次选择；书影深查内置主页面；暗盒优先显示整理笔记并折叠原始资料。
 // v7.9.8: 新增按需书影深查，双语核名、剧情追搜、带出处整理及取消保护。
 // v7.9.7: 暗盒使用还原后的检索主题匹配作品，分离搜索资料与回复收录，增加真实执行回执并保留完整检索摘录。
@@ -48,7 +50,7 @@
 // v7.9.10: 修复书影深查在 Gemini 2.5 Flash / GLM 等小模型上的长度截断与JSON格式失败：自动控制思考预算并支持HTTP 400参数回退；第3步整理改用稳健结构化Markdown+严格[来源N]核验（彻底告别巨型JSON引号崩溃）；新增搜索草稿暂存「仅重试整理（0搜索费）」与脱敏阶段诊断。
 // Scope-specific cache names keep installations in sibling paths independent.
 const CACHE_PREFIX='peachstation-'+encodeURIComponent(new URL(self.registration.scope).pathname)+'-';
-const CACHE=CACHE_PREFIX+'v7.11.20';
+const CACHE=CACHE_PREFIX+'v7.11.22';
 const SHELL=['./','./index.html','./manifest.json','./icon-192.png','./icon-512.png','./apple-touch-icon.png'];
 const SHELL_URLS=new Set(SHELL.map(path=>new URL(path,self.registration.scope).href));
 

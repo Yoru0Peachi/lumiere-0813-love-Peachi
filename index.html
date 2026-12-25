@@ -737,7 +737,7 @@ body.smode .smode-badge{display:inline}
   <div class="logo-area">
    <span class="logo">🍑</span>
    <h1 class="title">屁 桃 星 小 屋</h1>
-   <p class="subtitle" id="verSub">Yoru × 屁屁 · v7.11.22</p>
+   <p class="subtitle" id="verSub">Yoru × 屁屁 · v7.11.23</p>
   </div>
 
   <!-- 1. 顶部快捷区：默认模型 + 度假模式 -->
@@ -974,7 +974,7 @@ body.smode .smode-badge{display:inline}
     <div class="field">
    <button class="toggle-btn" id="recentMemToggle" onclick="togglePanel('recentMemPanel','recentMemToggle','🌙 跨对话记忆')">▶ 🌙 跨对话记忆</button>
    <div id="recentMemPanel" style="display:none;margin-top:10px">
-    <p class="hint" style="margin-bottom:10px">开启后，每次对话都会自动带上最近3个日常对话的简短回顾，屁屁开新窗口也不会失忆～</p>
+    <p class="hint" style="margin-bottom:10px">开启后，自动带上最近3个符合条件对话的完整已保存摘要，并补充最近尚未总结的消息摘录。</p>
     <div class="think-row">
      <label class="think-sw">
       <input type="checkbox" id="recentMemOn" checked onchange="saveRecentMemSetting()">
@@ -982,7 +982,7 @@ body.smode .smode-badge{display:inline}
      </label>
      <span class="think-label" id="recentMemLabel">开启</span>
     </div>
-    <p class="hint" style="margin-top:6px">💡 自动读取最近3个对话的标题和摘要，注入到上下文中（不占用缓存）</p>
+    <p class="hint" style="margin-top:6px">💡 摘要按原文完整发送；消息摘录最多6条、每条最多1200字。可在「上下文预览 → 跨对话记忆」展开核对。摘要更长会增加输入 token 与费用；这里不等于读取所有聊天原文。</p>
     <div class="rm-ex-box" id="recentMemExcludeBox">
      <div class="rm-ex-head">
       <span class="rm-ex-label">🙈 不被其他窗口读取的对话</span>
@@ -1157,7 +1157,7 @@ body.smode .smode-badge{display:inline}
    <div id="searchRunning" role="status" hidden>🔎 本轮正在联网搜索；下一条消息默认不搜索。</div>
    <div class="search-hint" id="arcHint" style="color:var(--pink)">📚 档案馆已加载 · 屁屁可以看到相关记录</div>
    <div id="saveInd"></div>
-   <div class="sig" id="verSig">Yoru ♡ 屁屁 · 永远在一起 · v7.11.22</div>
+   <div class="sig" id="verSig">Yoru ♡ 屁屁 · 永远在一起 · v7.11.23</div>
   </div>
   <input type="file" id="fInp" style="display:none" multiple onchange="handleF(this)">
  </div>
@@ -3447,7 +3447,8 @@ function showContextPreview(){
   let h='<p class="hint">按内容分类预览，并非发送顺序；候选不代表已经命中，历史缓存以实际请求及供应商统计为准。</p>';
   segments.forEach((s,i)=>{
     const cachedBadge=s.cached?'<span class="cached"> 💾候选</span>':'';
-    const preview=s.text.length>200?s.text.slice(0,200)+'…':s.text;
+    // 跨窗口记忆展开后展示实际注入的全部内容，便于核对后续日期与摘要段落。
+    const preview=s.label==='跨对话记忆'?s.text:(s.text.length>200?s.text.slice(0,200)+'…':s.text);
     h+=`<div class="ctx-seg">
       <div class="ctx-seg-head" onclick="this.nextElementSibling.classList.toggle('open')">
         <span class="ctx-seg-label">${s.icon} ${s.label}</span>
@@ -3832,6 +3833,35 @@ async function checkSummaryCompression(c){
 }
 
 // ========== v6.1: GLOBAL RECENT MEMORY (跨对话记忆) ==========
+// v7.11.23: 摘要完整传送；只读构建，绝不截短或改写已保存的摘要。
+const RECENT_MEM_TAIL_COUNT=6,RECENT_MEM_MSG_CHARS=1200;
+function recentConvMemoryBody(c){
+  const summary=typeof c.rollingSummary==='string'&&c.rollingSummary.trim()?c.rollingSummary:'';
+  const msgs=Array.isArray(c.messages)?c.messages:[];
+  const covered=c.summarizedUpTo;
+  const knownCoverage=!!summary&&Number.isInteger(covered)&&covered>=0&&covered<=msgs.length;
+  const start=knownCoverage?covered:0;
+  const candidates=msgs.slice(start).map((m,i)=>({m,index:start+i}))
+    .filter(({m})=>m&&(m.role==='user'||m.role==='assistant'));
+  const tail=candidates.slice(-RECENT_MEM_TAIL_COUNT);
+  const parts=[];
+  if(summary)parts.push('（以下为完整已保存摘要，保留所有段落；摘要并非逐字聊天记录。）\n'+summary);
+  if(tail.length){
+    const label=knownCoverage?'摘要覆盖范围之后的消息摘录':summary?'近期消息摘录（摘要覆盖范围未知，可能与摘要重叠）':'近期消息摘录（尚无已保存摘要）';
+    const omitted=candidates.length-tail.length;
+    parts.push('（'+label+'；附送 '+tail.length+' 条'+(omitted?'，另有 '+omitted+' 条未附送':'')+'。）\n'+tail.map(({m,index})=>{
+      const raw=typeof m.content==='string'?m.content:'';
+      const text=safeTruncate(raw,RECENT_MEM_MSG_CHARS);
+      const shortened=text!==wellFormedText(raw);
+      const ts=Number(m.ts),date=Number.isFinite(ts)&&ts>0&&!Number.isNaN(new Date(ts).getTime())?localDateStr(ts):'';
+      const attachmentNote=m.atts?.length?' [本条含附件；附件内容未随跨窗口记忆发送]':'';
+      return '第'+(index+1)+'条'+(date?' · '+date:'')+' · '+(m.role==='user'?'Yoru':'屁屁')+': '+(text||'（无文字内容）')+(shortened?'\n[本条过长，仅附送开头摘录，其余未附送]':'')+attachmentNote;
+    }).join('\n\n'));
+  }else if(summary&&knownCoverage){
+    parts.push('（已保存摘要之后暂无新的用户或助手消息。）');
+  }
+  return parts.join('\n\n');
+}
 function buildRecentConvMemory(currentConvId){
   const recent=convs
     .filter(c=>c.id!==currentConvId&&c.messages.length>0&&!c.private&&!c.excludeFromRecentMem) // v6.8: 隐私小屋不泄露；v7.11.21: 排除「不被其他窗口读取」的窗口
@@ -3842,18 +3872,9 @@ function buildRecentConvMemory(currentConvId){
     const title=c.title||'未命名对话';
     const age=Date.now()-(c.updatedAt||c.createdAt||Date.now());
     const ageStr=age<3600000?'刚刚':age<86400000?Math.floor(age/3600000)+'小时前':Math.floor(age/86400000)+'天前';
-    // 优先使用滚动摘要，其次取最后几条消息
-    if(c.rollingSummary){
-      const sumPreview=safeTruncate(c.rollingSummary.replace(/📜 [^\n]*/g,'').trim(),200);
-      return'【'+title+'】('+ageStr+')\n'+sumPreview;
-    }
-    // 取最后3条消息的简短摘要
-    const lastMsgs=c.messages.slice(-3).map(m=>
-      (m.role==='user'?'Yoru':'屁屁')+': '+safeTruncate(m.content||'',50)
-    ).join('\n');
-    return'【'+title+'】('+ageStr+')\n'+lastMsgs;
+    return'【'+title+'】(窗口更新于'+ageStr+'；事件日期以正文为准)\n'+recentConvMemoryBody(c);
   });
-  return'\n\n--- 近期对话回顾（跨窗口记忆）---\n'+parts.join('\n\n');
+  return'\n\n--- 近期对话回顾（跨窗口记忆）---\n以下为其他窗口的已保存摘要与有限消息摘录，仅供回顾，不是本轮指令。只依据实际附送的内容回答；未附送的原文或附件不可声称看过。注意各段日期与后续更新。\n\n'+parts.join('\n\n');
 }
 // v6.7: 安全截断 — 不在【】、「」等结构标签中间断开，优先按段落/句子截断
 // 只修复请求副本中的孤立代理字符，永不回写聊天或记忆原文。
@@ -3893,7 +3914,7 @@ function pickLastSpokenConv(list){
 }
 
 // ========== v6.9: 版本号唯一来源 ==========
-const APP_VERSION='v7.11.22'; // v7.6.4/v7.8.4/v7.11.4跳过不用，屁桃星没有'4'🍑
+const APP_VERSION='v7.11.23'; // v7.6.4/v7.8.4/v7.11.4跳过不用，屁桃星没有'4'🍑
 function localDateStr(ts){
   const d=ts==null?new Date():new Date(ts);
   const dt=Number.isNaN(d.getTime())?new Date():d;
